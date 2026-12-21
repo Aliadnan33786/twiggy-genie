@@ -34,3 +34,18 @@ BASE_URL=http://localhost:3000 npm run eval -- --report=/tmp/twiggy-eval.json
 ```
 Report automated verdicts separately from manual-review cases, and provider cost
 only when attributable. See [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## Vercel deployment
+Import your own Git repository into Vercel with the Express preset. Use a
+personal Hobby project for this non-commercial demo. Attach a dedicated
+PostgreSQL database and set `DATABASE_URL` in Production. Set
+`PUBLIC_BASE_URL` to the production origin before testing Genie if the
+automatic deployment origin is not publicly reachable. Add the optional
+model variables only as Vercel secrets. Redeploy, check `/api/health`,
+obtain a fresh evaluator token, and run `npm run smoke` against the public
+URL. Verify the page in a signed-out browser. If Vercel automatic Git
+deployments reject a commit author on Hobby, deploy the verified commit
+with Vercel CLI from the authorized owner account.
+
+`node scripts/domain-smoke.mjs` exercises the commerce rules in an isolated
+SQLite database without network or model access.
