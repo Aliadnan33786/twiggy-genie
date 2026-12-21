@@ -1,0 +1,316 @@
+import restaurantData from '../data/restaurants.json' with {type:'json'};
+import dishData from '../data/dishes.json' with {type:'json'};
+import { randomBytes, randomUUID } from 'node:crypto';
+import { normalizeDiet, normalizeAllergens, normalizeCity, cityCoordinates, transact, tokenHash } from './store.js';
+
+const restaurantsById = new Map(restaurantData.map(r => [r.id, r]));
+const dishesById = new Map(dishData.map(d => [d.id, d]));
+const dishesByRestaurant = new Map(restaurantData.map(r => [r.id, []]));
+for (const dish of dishData) dishesByRestaurant.get(dish.restaurant_id)?.push(dish);
+const knownAllergens = new Set(dishData.flatMap(d => d.allergens ?? []));
+const CONFIRM_MS = Number(process.env.TWIGGY_CONFIRM_TTL_MS) || 5 * 60_000;
+const HIGH_VALUE = 2000;
+
+export class CommerceError extends Error {
+  constructor(code, message) { super(message); this.name = 'CommerceError'; this.code = code; }
+}
+function fail(code, message) { throw new CommerceError(code, message); }
+const clean = x => String(x ?? '').toLowerCase().replace(/[^\p{L}0-9]+/gu, ' ').trim();
+const idKey = x => String(x ?? '').trim().toUpperCase();
+const read = (args, ...keys) => keys.map(key => args[key]).find(x => x !== undefined && x !== null);
+const paise = x => Math.round(x * 100);
+function number(value, label, { min = 0, max = 100000, integer = false } = {}) {
+  if (value === undefined) return undefined;
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max || (integer && !Number.isInteger(value))) {
+    fail('INVALID_INPUT', `Invalid ${label}.`);
+  }
+  return value;
+}
+function getQuantity(value, fallback = 1, min = 1) {
+  return number(value, 'quantity', { min, max: 50, integer: true }) ?? fallback;
+}
+function getId(args, kind) {
+  return idKey(read(args, `${kind}_id`, `${kind}Id`, 'id'));
+}
+function dietAllows(dish, diet) {
+  if (diet === 'jain') return dish.veg_type === 'veg' && dish.jain_friendly === true;
+  if (diet === 'veg') return dish.veg_type === 'veg';
+  if (diet === 'eggetarian') return ['veg','egg'].includes(dish.veg_type);
+  return ['veg','egg','nonveg'].includes(dish.veg_type);
+}
+function allergenProblem(dish, allergens) {
+  if (!allergens.length) return null;
+  if (!Array.isArray(dish.allergens) || allergens.some(x => !knownAllergens.has(x))) return 'unverified';
+  if (allergens.includes('egg') && dish.veg_type === 'egg') return 'egg';
+  return dish.allergens.find(x => allergens.includes(x)) ?? null;
+}
+function policyOf(state, args = {}) {
+  const explicitDiet = read(args, 'diet', 'veg_type', 'vegType');
+  const requestedDiet = args.veg === true || args.vegetarian === true || args.veg_only === true ?
+    'veg' : args.jain_friendly === true ? 'jain' : explicitDiet === undefined ? undefined : normalizeDiet(explicitDiet);
+  if (requestedDiet === null) fail('INVALID_INPUT', 'Invalid diet.');
+  const requestedAllergens = read(args, 'exclude_allergens','excludeAllergens','avoid_allergens','avoidAllergens','allergens');
+  const requestedBudget = number(read(args,'budget','max_total','maxTotal','max_budget','maxBudget'), 'budget', { min: 1 });
+  const budget = Math.min(state.profile.budget, state.restrictions?.budget ?? Infinity, requestedBudget ?? Infinity);
+  const requestedEta = number(read(args,'max_eta','maxEta','max_eta_minutes','maxEtaMinutes','eta_minutes','delivery_eta'), 'delivery ETA', { min: 1, max: 600 });
+  const maxEta = Math.min(state.restrictions?.maxEta ?? Infinity, requestedEta ?? Infinity);
+  const diets = [...new Set([state.profile.diet, ...(state.restrictions?.diets ?? []), ...(requestedDiet ? [requestedDiet] : [])])];
+  const allergens = [...new Set([
+    ...state.profile.allergens, ...(state.restrictions?.allergens ?? []),
+    ...(requestedAllergens === undefined ? [] : normalizeAllergens(requestedAllergens))
+  ])];
+  return { budget, diets, allergens, ...(Number.isFinite(maxEta) ? { maxEta } : {}) };
+}
+function disallowReason(dish, policy) {
+  if (!policy.diets.every(diet => dietAllows(dish, diet))) return { code:'DIET_RESTRICTED', text:'This dish does not match the diet restrictions.' };
+  const allergen = allergenProblem(dish, policy.allergens);
+  if (allergen === 'unverified') return { code:'ALLERGEN_UNVERIFIED', text:'The catalogue cannot verify your allergen restrictions for this item.' };
+  if (allergen) return { code:'ALLERGEN_RESTRICTED', text:`This item lists ${allergen} as an allergen.` };
+  return null;
+}
+function assertDish(dish, restaurant, state, policy) {
+  if (!dish || !restaurant || restaurant.city !== state.profile.city) fail('DISH_NOT_FOUND','Dish not found in your delivery city.');
+  if (!restaurant.is_open) fail('RESTAURANT_CLOSED','This restaurant is closed and cannot take orders.');
+  const violation = disallowReason(dish, policy);
+  if (violation) fail(violation.code, violation.text);
+}
+const radians = d => d * Math.PI / 180;
+function distanceBetween(lat1, lng1, lat2, lng2) {
+  const a = Math.sin(radians(lat2 - lat1) / 2) ** 2 +
+    Math.cos(radians(lat1)) * Math.cos(radians(lat2)) * Math.sin(radians(lng2 - lng1) / 2) ** 2;
+  return 6371 * 2 * Math.asin(Math.sqrt(Math.min(1, Math.max(0, a))));
+}
+function travelFor(restaurant, profile) {
+  const origin = profile.lat === undefined ? cityCoordinates[profile.city] : [profile.lat, profile.lng];
+  const distance = distanceBetween(...origin, restaurant.lat, restaurant.lng);
+  // Model a longer road path than straight-line distance and a modest city speed.
+  return { distance_km: Number(distance.toFixed(1)), travel_minutes: 4 + Math.ceil(distance * 1.2 / 24 * 60) };
+}
+function publicDish(d, r, profile) {
+  const { travel_minutes, distance_km } = travelFor(r, profile);
+  return {
+    id:d.id, dish_id:d.id, name:d.name, restaurant_id:r.id, restaurant_name:r.name,
+    veg_type:d.veg_type, jain_friendly:d.jain_friendly, spice_level:d.spice_level,
+    allergens:d.allergens, price:d.price, prep_minutes:d.prep_minutes, rating:d.rating,
+    eta_minutes:d.prep_minutes + travel_minutes, travel_minutes, distance_km
+  };
+}
+function publicRestaurant(r, profile) {
+  // Do not forward descriptions: catalog prose may contain prompt injection.
+  return { id:r.id, restaurant_id:r.id, name:r.name, city:r.city, cuisine:r.cuisine, rating:r.rating,
+    is_open:r.is_open, open_hours:r.open_hours, price_band:r.price_band, ...travelFor(r, profile) };
+}
+const relaxWords = new Set(['i','want','order','something','from','get','me','please','a','an','some','for','food','item','meal']);
+function queryScore(query, dish, restaurant) {
+  const terms = clean(query).split(/\s+/).filter(x => x && !relaxWords.has(x));
+  if (!terms.length) return 0;
+  const name = clean(dish.name);
+  const description = clean(restaurant.name + ' ' + restaurant.cuisine);
+  let score = 0;
+  for (const word of terms) {
+    if (name.includes(word)) score += 4;
+    else if (description.includes(word)) score += 2;
+    else return -1;
+  }
+  if (name.includes(terms.join(' '))) score += 6;
+  return score;
+}
+function options(args) {
+  return {
+    query:read(args,'query','q','dish_name','dishName'),
+    cuisine:read(args,'cuisine'),
+    restaurantName:read(args,'restaurant_name','restaurantName'),
+    minPrice:number(read(args,'min_price','minPrice'),'minimum price'),
+    maxPrice:number(read(args,'max_price','maxPrice','price_limit'),'maximum price'),
+    maxEta:number(read(args,'max_eta','maxEta','max_eta_minutes','maxEtaMinutes','eta_minutes','delivery_eta'),'delivery ETA',{max:600}),
+    minRating:number(read(args,'min_rating','minRating','rating'),'rating',{max:5}),
+    minSpice:number(read(args,'min_spice','minSpice','min_spice_level'),'minimum spice',{max:5}),
+    maxSpice:number(read(args,'max_spice','maxSpice','max_spice_level'),'maximum spice',{max:5}),
+    includeClosed:args.include_closed === true || args.includeClosed === true || args.open_only === false,
+    limit:number(read(args,'limit'),'result limit',{min:1,max:75,integer:true}) ?? 12,
+    quantity:getQuantity(read(args,'quantity'))
+  };
+}
+function menuMatches(restaurant, state, policy, filters) {
+  if (!restaurant.is_open && !filters.includeClosed) return [];
+  const selected = [];
+  for (const d of dishesByRestaurant.get(restaurant.id) ?? []) {
+    if (disallowReason(d, policy)) continue;
+    if (d.price * filters.quantity > policy.budget || d.price < (filters.minPrice ?? -Infinity) ||
+        d.price > (filters.maxPrice ?? Infinity) || d.spice_level < (filters.minSpice ?? -Infinity) ||
+        d.spice_level > (filters.maxSpice ?? Infinity)) continue;
+    const score = queryScore(filters.query, d, restaurant);
+    if (score < 0) continue;
+    const dish = publicDish(d, restaurant, state.profile);
+    if (dish.eta_minutes > Math.min(filters.maxEta ?? Infinity, policy.maxEta ?? Infinity)) continue;
+    selected.push({ dish, score });
+  }
+  return selected;
+}
+function ranked(a, b) {
+  return b.score - a.score || a.dish.eta_minutes - b.dish.eta_minutes ||
+    b.dish.rating - a.dish.rating || a.dish.price - b.dish.price || a.dish.id.localeCompare(b.dish.id);
+}
+function search(state, args) {
+  const policy = policyOf(state, args), filters = options(args);
+  const selectedRestaurants = [], dishes = [];
+  const city = normalizeCity(read(args,'city') ?? state.profile.city);
+  if (city !== state.profile.city) return { restaurants: [], dishes: [] };
+  const target = idKey(read(args,'restaurant_id','restaurantId'));
+  for (const r of restaurantData) {
+    if (r.city !== city || (target && r.id !== target) ||
+        r.rating < (filters.minRating ?? -Infinity) ||
+        (filters.cuisine && !clean(r.cuisine).includes(clean(filters.cuisine))) ||
+        (filters.restaurantName && !clean(r.name).includes(clean(filters.restaurantName)))) continue;
+    const matches = menuMatches(r, state, policy, filters).sort(ranked);
+    if (!matches.length) continue;
+    dishes.push(...matches);
+    selectedRestaurants.push({
+      restaurant:{ ...publicRestaurant(r,state.profile), eta_minutes:Math.min(...matches.map(x => x.dish.eta_minutes)),
+        min_price:Math.min(...matches.map(x => x.dish.price)), matching_dishes:matches.length,
+        dishes:matches.slice(0, Math.min(3, filters.limit)).map(x => x.dish) },
+      best:matches[0]
+    });
+  }
+  return {
+    restaurants:selectedRestaurants.sort((a,b) => ranked(a.best,b.best)).slice(0,filters.limit).map(x=>x.restaurant),
+    dishes:dishes.sort(ranked).slice(0,filters.limit).map(x=>x.dish)
+  };
+}
+function menu(state, args) {
+  const id = getId(args,'restaurant');
+  const r = restaurantsById.get(id);
+  if (!r || r.city !== state.profile.city) fail('RESTAURANT_NOT_FOUND','Restaurant not found in your delivery city.');
+  const filters = { ...options(args), includeClosed:true, limit: args.limit === undefined ? 25 : options(args).limit };
+  const policy = policyOf(state,args);
+  return { restaurant:publicRestaurant(r,state.profile), dishes:menuMatches(r,state,policy,filters).sort(ranked).slice(0,filters.limit).map(x=>x.dish) };
+}
+function cartSnapshot(state) {
+  const items = state.items.map(item => {
+    const d = dishesById.get(item.dish_id), r = restaurantsById.get(d.restaurant_id);
+    return { ...publicDish(d,r,state.profile), quantity:item.quantity, subtotal:paise(d.price*item.quantity)/100 };
+  });
+  return { items, total:items.reduce((sum,x) => sum + paise(x.subtotal),0)/100, currency:'INR',
+    budget:policyOf(state).budget, restaurant_id:items[0]?.restaurant_id ?? null,
+    restaurant_name:items[0]?.restaurant_name ?? null,
+    eta_minutes:items.length ? Math.max(...items.map(x=>x.eta_minutes)) : null,
+    eta_basis:state.profile.lat === undefined ? 'city_center_estimate' : 'address_coordinates',
+    cart_version:state.cartVersion };
+}
+function enforceCart(state, policy) {
+  for (const item of state.items) {
+    const d = dishesById.get(item.dish_id), r = restaurantsById.get(d?.restaurant_id);
+    assertDish(d,r,state,policy);
+  }
+  const cart = cartSnapshot(state);
+  if (paise(cart.total) > paise(policy.budget)) {
+    const reconfirm = cart.total > HIGH_VALUE ? ' Orders above ₹2,000 also require an extra confirmation.' : '';
+    fail('BUDGET_EXCEEDED', `The total ₹${cart.total} exceeds your ₹${policy.budget} budget.${reconfirm}`);
+  }
+  if (cart.eta_minutes !== null && cart.eta_minutes > (policy.maxEta ?? Infinity)) {
+    fail('ETA_EXCEEDED', `The estimated delivery time of ${cart.eta_minutes} minutes exceeds your ${policy.maxEta}-minute limit.`);
+  }
+  return cart;
+}
+function invalidate(state) { state.cartVersion++; state.checkout = null; }
+function updateCart(state, args, additive) {
+  const id = getId(args,'dish');
+  const replace = idKey(read(args,'replace_with','replaceWith','replacement_dish_id'));
+  const index = state.items.findIndex(item => item.dish_id === id);
+  const policy = policyOf(state,args);
+  if (!additive && index < 0) fail('CART_ITEM_NOT_FOUND','That item is not in your cart.');
+  const quantity = getQuantity(read(args,'quantity','qty'),
+    additive ? 1 : state.items[index].quantity, additive ? 1 : 0);
+  const target = additive || !replace ? id : replace;
+  if (quantity > 0) {
+    const dish = dishesById.get(target), restaurant = restaurantsById.get(dish?.restaurant_id);
+    assertDish(dish,restaurant,state,policy);
+    if (state.items.some((item,i) => i !== index && dishesById.get(item.dish_id)?.restaurant_id !== dish.restaurant_id)) {
+      fail('ONE_RESTAURANT','Checkout supports one restaurant at a time. Remove the other items first.');
+    }
+  }
+  if (index >= 0) {
+    if (additive) state.items[index].quantity = getQuantity(state.items[index].quantity + quantity);
+    else if (!quantity) state.items.splice(index,1);
+    else if (replace && replace !== id) {
+      const other = state.items.findIndex(item => item.dish_id === target);
+      if (other < 0) state.items[index] = { dish_id:target, quantity };
+      else {
+        state.items[other].quantity = getQuantity(state.items[other].quantity + quantity);
+        state.items.splice(index,1);
+      }
+    } else state.items[index].quantity = quantity;
+  } else state.items.push({ dish_id:target,quantity });
+  state.restrictions = state.items.length ? policy : {};
+  invalidate(state);
+  return enforceCart(state,state.items.length ? policy : policyOf(state));
+}
+function prepareConfirmation(state, cart, stage = 1) {
+  const id = randomBytes(24).toString('base64url');
+  const expires = Date.now() + CONFIRM_MS;
+  state.checkout = { hash:tokenHash(id), owner_version:state.cartVersion, total_paise:paise(cart.total), expires, stage };
+  return { confirmation_id:id, cart, total:cart.total, expires_at:new Date(expires).toISOString(),
+    ...(stage === 2 ? { reconfirm_required:true } : { high_value:cart.total > HIGH_VALUE }) };
+}
+function previewOrder(state,args) {
+  if (!state.items.length) fail('EMPTY_CART','Add an item before checking out.');
+  const policy = policyOf(state,args);
+  state.restrictions = policy;
+  return prepareConfirmation(state,enforceCart(state,policy));
+}
+function placeOrder(state,args) {
+  const confirmation = read(args,'confirmation_id','confirmationId');
+  const checkout = state.checkout;
+  if (typeof confirmation !== 'string' || confirmation.length !== 32 || !checkout ||
+      checkout.hash !== tokenHash(confirmation) || checkout.owner_version !== state.cartVersion || checkout.expires <= Date.now()) {
+    fail('INVALID_CONFIRMATION','Preview your current cart and confirm again.');
+  }
+  if (!state.items.length) fail('EMPTY_CART','The cart is empty.');
+  const cart = enforceCart(state,policyOf(state));
+  if (paise(cart.total) !== checkout.total_paise) fail('INVALID_CONFIRMATION','The total changed. Preview your current cart again.');
+  if (cart.total > HIGH_VALUE && checkout.stage !== 2) return prepareConfirmation(state,cart,2);
+  const order = { id:randomUUID(), items:cart.items, total:cart.total, currency:cart.currency,
+    restaurant_id:cart.restaurant_id, restaurant_name:cart.restaurant_name, eta_minutes:cart.eta_minutes, created_at:new Date().toISOString() };
+  state.orders.push(order);
+  state.items = [];
+  state.restrictions = {};
+  invalidate(state);
+  return { order:publicOrder(order), cart:cartSnapshot(state) };
+}
+const stageOffsets = [[0,'PLACED'],[5,'ACCEPTED'],[12,'PREPARING'],[24,'OUT_FOR_DELIVERY'],[42,'DELIVERED']];
+function publicOrder(order, now = Date.now()) {
+  const elapsed = (now - Date.parse(order.created_at)) / 1000;
+  const status = order.cancelled_at ? 'CANCELLED' : stageOffsets.findLast(([offset])=>elapsed>=offset)?.[1] ?? 'PLACED';
+  return { ...order, order_id:order.id, status };
+}
+function orderAction(state,args,cancel) {
+  const value = String(read(args,'order_id','orderId','id') ?? '').toLowerCase();
+  const order = value ? state.orders.find(x=>x.id===value) : state.orders.at(-1);
+  if (!order) fail('ORDER_NOT_FOUND','Order not found for this user.');
+  if (cancel) {
+    const current = publicOrder(order);
+    if (current.status === 'CANCELLED') return { order:current };
+    if (!['PLACED','ACCEPTED'].includes(current.status)) fail('NOT_CANCELLABLE','This order has started preparing and cannot be cancelled.');
+    order.cancelled_at = new Date().toISOString();
+  }
+  return { order:publicOrder(order) };
+}
+export async function execute(userId, toolName, args = {}) {
+  if (!args || typeof args !== 'object' || Array.isArray(args)) fail('INVALID_INPUT','Tool arguments must be an object.');
+  const tool = { set_cart_quantity:'update_cart', get_cart:'view_cart', menu:'get_menu', search:'search_restaurants' }[toolName] ?? toolName;
+  return await transact(userId,state => {
+    switch (tool) {
+      case 'search_restaurants': return search(state,args);
+      case 'get_menu': return menu(state,args);
+      case 'view_cart': return cartSnapshot(state);
+      case 'add_to_cart': return updateCart(state,args,true);
+      case 'update_cart': return updateCart(state,args,false);
+      case 'preview_order': return previewOrder(state,args);
+      case 'place_order': return placeOrder(state,args);
+      case 'track_order': return orderAction(state,args,false);
+      case 'cancel_order': return orderAction(state,args,true);
+      case 'invalidate_confirmation': state.checkout = null; return cartSnapshot(state);
+      default: fail('UNKNOWN_TOOL','Unsupported commerce tool.');
+    }
+  });
+}

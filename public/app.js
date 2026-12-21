@@ -1,0 +1,251 @@
+'use strict';
+const $ = id => document.getElementById(id);
+const dom = {
+  auth: $('auth'), form: $('auth-form'), messages: $('messages'),
+  input: $('message'), send: $('send'), cart: $('cart-body'),
+  error: $('auth-error'), account: $('account')
+};
+const path = '/api/';
+const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 });
+let profile, mode = 'login', queuedDraft = '', currentOrder = null;
+let accountVersion = 0;
+const el = (tag, classes, content) => {
+  const node = document.createElement(tag);
+  if (classes) node.className = classes;
+  if (content != null) node.textContent = String(content);
+  return node;
+};
+const isNumber = v => v !== null && v !== '' && v !== undefined && Number.isFinite(Number(v));
+const currency = v => isNumber(v) ? money.format(Number(v)) : null;
+async function api(route, method = 'GET', data) {
+  const r = await fetch(path + route, {
+    method, credentials: 'same-origin',
+    ...(data === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+  });
+  const json = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(json.error?.message || (typeof json.error === 'string' && json.error) || json.message || 'Something didn’t work. Please try again.'), { status: r.status });
+  return json;
+}
+async function chatRequest(message, onDelta) {
+  const r = await fetch(path + 'chat', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream, application/json' },
+    body: JSON.stringify({ message })
+  });
+  if (!r.ok || !r.headers.get('Content-Type')?.includes('text/event-stream') || !r.body) {
+    const json = await r.json().catch(() => ({}));
+    if (!r.ok) throw Object.assign(new Error(json.error?.message || (typeof json.error === 'string' && json.error) || json.message || 'Something didn’t work. Please try again.'), { status: r.status });
+    return json;
+  }
+  const reader = r.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = '', final;
+  function event(block) {
+    const lines = block.split(/\r?\n/);
+    const type = lines.find(line => line.startsWith('event:'))?.slice(6).trim();
+    const data = lines.filter(line => line.startsWith('data:')).map(line => line.slice(5).replace(/^ /, '')).join('\n');
+    if (!data) return;
+    let value;
+    try { value = JSON.parse(data); } catch { value = data; }
+    const kind = type || value?.type;
+    if (kind === 'delta' || kind === 'text-delta') onDelta(typeof value === 'string' ? value : value?.delta || value?.text || '');
+    if (kind === 'final' || (value && typeof value === 'object' && 'reply' in value)) final = value.result || value;
+    if (kind === 'error') throw new Error(value?.error?.message || value?.message || 'The reply ended early. Please try again.');
+  }
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += value;
+      const chunks = buffer.split(/\r?\n\r?\n/);
+      buffer = chunks.pop();
+      for (const chunk of chunks) event(chunk);
+    }
+    if (buffer.trim()) event(buffer);
+  } finally {
+    await reader.cancel().catch(() => {});
+    reader.releaseLock();
+  }
+  if (!final) throw new Error('The reply ended early. Please try again.');
+  return final;
+}
+function account(p) {
+  profile = p;
+  accountVersion++;
+  dom.account.textContent = profile ? 'Sign out' : 'Sign in';
+  $('city-tag').textContent = profile?.city || 'Demo ordering';
+}
+function setMode(next) {
+  mode = next;
+  const signup = mode === 'signup', fields = $('signup-fields');
+  fields.hidden = !signup;
+  fields.disabled = !signup;
+  dom.form.elements.password.autocomplete = signup ? 'new-password' : 'current-password';
+  $('auth-title').textContent = signup ? 'Create your account' : 'Sign in';
+  $('auth-submit').textContent = signup ? 'Create account' : 'Sign in';
+  $('auth-mode').textContent = signup ? 'I already have an account' : 'Create a demo account';
+  dom.error.textContent = '';
+}
+function openAuth() {
+  if (dom.auth.open) return;
+  setMode('login');
+  dom.auth.showModal();
+}
+function moveToLatest() {
+  dom.messages.scrollTop = dom.messages.scrollHeight;
+}
+function bubble(kind, value) {
+  const b = el('article', 'bubble ' + kind);
+  b.append(el('span', null, kind === 'you' ? 'YOU' : kind === 'error' ? 'NOT SENT' : 'GENIE'), el('p', null, value));
+  dom.messages.append(b);
+  moveToLatest();
+  return b;
+}
+function traceDetail(parent, trace) {
+  if (!Array.isArray(trace) || trace.length === 0) return;
+  const d = el('details', 'trace');
+  d.append(el('summary', null, trace.length + (trace.length === 1 ? ' tool call' : ' tool calls')));
+  const list = el('ol', 'trace-list');
+  for (const entry of trace) {
+    const name = typeof entry === 'string' ? entry : entry?.tool || entry?.name || entry?.toolName || 'Tool';
+    list.append(el('li', null, name));
+  }
+  d.append(list);
+  parent.append(d);
+}
+function renderCart(cart, preview) {
+  const rows = cart?.items || cart?.lines || (Array.isArray(cart) ? cart : []);
+  dom.cart.replaceChildren();
+  if (!rows.length) { dom.cart.append(el('p', 'empty', 'Nothing in your cart yet.')); return; }
+  const ul = el('ul', 'cart-list');
+  for (const item of rows) {
+    const quantity = item.quantity ?? item.qty ?? 1;
+    const name = item.name || item.dishName || item.dish_name || item.dish?.name || item.item?.name || 'Menu item';
+    const total = currency(item.lineTotal ?? item.line_total ?? item.subtotal ?? (isNumber(item.price ?? item.unitPrice) ? Number(item.price ?? item.unitPrice) * quantity : null));
+    ul.append(el('li', null, quantity + ' × ' + name + (total ? ' · ' + total : '')));
+  }
+  dom.cart.append(ul);
+  const total = currency(preview?.total ?? preview?.totalPrice ?? cart?.total ?? cart?.totalPrice ?? cart?.total_amount);
+  if (total) {
+    const row = el('p', 'total');
+    row.append(el('span', null, 'Total'), el('span', null, total));
+    dom.cart.append(row);
+  }
+  if (preview) dom.cart.append(el('p', 'notice', 'Review Genie’s preview, then reply “yes” to confirm.'));
+}
+function renderOrder(order) {
+  if (!order) return;
+  currentOrder = order.id || order.order_id || order.orderId || currentOrder;
+  const status = String(order.status || order.state || 'Placed').toLowerCase().replaceAll('_', ' ');
+  $('order-card').hidden = false;
+  $('order-state').textContent = status[0].toUpperCase() + status.slice(1);
+  $('refresh-order').hidden = !currentOrder;
+}
+async function submitChat(message) {
+  if (dom.send.disabled) return;
+  if (!profile) { queuedDraft = message; openAuth(); return; }
+  const version = accountVersion;
+  dom.input.value = '';
+  dom.send.disabled = true;
+  dom.messages.setAttribute('aria-busy', 'true');
+  bubble('you', message);
+  const pending = bubble('genie', 'Checking your request…');
+  try {
+    let partial = '';
+    const result = await chatRequest(message, delta => {
+      if (version !== accountVersion || !delta) return;
+      partial += delta;
+      pending.querySelector('p').textContent = partial;
+      moveToLatest();
+    });
+    if (version !== accountVersion) return;
+    pending.remove();
+    const reply = bubble('genie', result.reply || 'No reply yet.');
+    traceDetail(reply, result.trace);
+    if ('cart' in result) renderCart(result.cart, result.preview);
+    if (result.order) renderOrder(result.order);
+  } catch (e) {
+    pending.remove();
+    if (version !== accountVersion) return;
+    if (e.status === 401) {
+      account(null);
+      queuedDraft = message;
+      openAuth();
+    }
+    bubble('error', e.message);
+    dom.input.value = message;
+  } finally {
+    dom.send.disabled = false;
+    dom.messages.removeAttribute('aria-busy');
+    moveToLatest();
+  }
+}
+$('chat-form').addEventListener('submit', e => {
+  e.preventDefault();
+  const msg = dom.input.value.trim();
+  if (msg) void submitChat(msg);
+});
+for (const button of document.querySelectorAll('.suggestions button')) {
+  button.addEventListener('click', () => { dom.input.value = button.textContent; dom.input.focus(); });
+}
+dom.account.addEventListener('click', async () => {
+  if (!profile) { openAuth(); return; }
+  try {
+    await api('auth/logout', 'POST', {});
+    account(null);
+    currentOrder = null;
+    queuedDraft = '';
+    dom.input.value = '';
+    dom.messages.replaceChildren();
+    bubble('genie', 'You’re signed out. Sign back in to keep ordering.');
+    $('order-card').hidden = true;
+    renderCart();
+  } catch (e) { bubble('error', e.message); }
+});
+$('auth-mode').addEventListener('click', () => setMode(mode === 'login' ? 'signup' : 'login'));
+$('close-auth').addEventListener('click', () => dom.auth.close());
+dom.auth.addEventListener('close', () => dom.form.elements.password.value = '');
+dom.form.addEventListener('submit', async e => {
+  e.preventDefault();
+  dom.error.textContent = '';
+  const data = Object.fromEntries(new FormData(dom.form));
+  if (mode === 'signup') {
+    data.allergens = data.allergens.split(',').map(x => x.trim()).filter(Boolean);
+    data.budget = Number(data.budget);
+  }
+  $('auth-submit').disabled = true;
+  try {
+    let result = await api('auth/' + mode, 'POST', data);
+    if (!result.profile) result = await api('session');
+    if (!result.profile) throw new Error('Your session wasn’t restored. Try signing in.');
+    account(result.profile);
+    if (result.cart) renderCart(result.cart, result.preview);
+    dom.auth.close();
+    if (queuedDraft) { dom.input.value = queuedDraft; queuedDraft = ''; }
+    dom.input.focus();
+  } catch (e) { dom.error.textContent = e.message; }
+  finally { $('auth-submit').disabled = false; }
+});
+$('refresh-order').addEventListener('click', async () => {
+  if (!currentOrder) return;
+  const version = accountVersion;
+  try {
+    const result = await api('orders/' + encodeURIComponent(currentOrder));
+    if (accountVersion === version) renderOrder(result.order);
+  } catch (e) { if (accountVersion === version) $('order-state').textContent = e.message; }
+});
+api('session').then(r => {
+  if (r.profile && !profile && accountVersion === 0) {
+    account(r.profile);
+    if (r.cart) renderCart(r.cart, r.preview);
+  }
+}).catch(() => {});
+api('catalog/cities').then(r => {
+  for (const option of (r.cities || [])) {
+    const name = typeof option === 'string' ? option : option?.name;
+    if (!name) continue;
+    const node = document.createElement('option');
+    node.value = name;
+    $('cities').append(node);
+  }
+}).catch(() => {});
