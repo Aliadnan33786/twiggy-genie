@@ -20,7 +20,7 @@ const dishPatterns = [
   [/\b(?:hyderabadi )?chicken biryanis?\b/, 'chicken biryani'], [/\bpaneer biryanis?\b/, 'paneer biryani'],
   [/\begg fried rice\b/, 'egg fried rice'], [/\b(?:veg dum|vegetable|veg) biryanis?\b/, 'veg dum biryani'],
   [/\b(?:prawn|shrimp) curr(?:y|ies)\b/, 'prawn curry'], [/\b(?:mutton|egg) biryanis?\b/, (match) => match.replace(/s$/, '')],
-  [/\b(?:mysore masala dosa|masala dosa|idli sambar|idli|medu vada|rava upma|lemon rice|biryani|dosa|khichdi|pav bhaji|vada pav|pani puri|bhel puri|dabeli|chilli paneer|fried rice|hakka noodles|manchurian|tikka|paneer|noodles|salad|rasmalai|gulab jamun|kulfi|ice cream|shake|brownie)\b/, (match) => match],
+  [/\b(?:mysore masala dosa|masala dosa|idli sambar|idli|medu vada|rava upma|lemon rice|biryani|dosa|khichdi|pav bhaji|vada pav|pani puri|bhel puri|dabeli|chilli paneer|fried rice|hakka noodles|manchurian|tikka|paneer|noodles|salad|wrap|roll|sandwich|burger|pizza|steak|rasmalai|gulab jamun|kulfi|ice cream|shake|brownie)\b/, (match) => match],
 ];
 const cuisines = { chinese: 'Chinese', 'south indian': 'South Indian', 'north indian': 'North Indian', 'street food': 'Street Food', desserts: 'Desserts', dessert: 'Desserts', seafood: 'Seafood', healthy: 'Healthy' };
 const yes = /^(?:yes(?:,?\s+please|\s+place it|\s+confirm)?|confirm(?:\s+(?:it|order))?|place (?:it|the order)|go ahead|haan(?:ji)?|ha|han|हाँ|हां|कर दो|order kar do|pakka)[.!\s]*$/i;
@@ -52,6 +52,7 @@ function extraAllergens(s) {
   for (const segment of s.split(/[,.;]/)) {
     const span = segment.match(/(?:\b(?:no|without|avoid|allergic to|allergy to|allergens?\s*[:=]|not containing|free of|exclude)\s+(.+)|(.+?)\s+mat\b)/i);
     const targets = span?.[1] ?? span?.[2] ?? '';
+    if (/^nuts?\b/i.test(targets) || /\bnut[ -]?free\b/i.test(segment)) out.push('peanut','tree_nut');
     for (const [key, re] of Object.entries(allergens)) {
       const free = new RegExp(`${re.source}[ -]?free\\b`, 'i');
       if (re.test(targets) || free.test(segment)) out.push(key);
@@ -282,7 +283,11 @@ export async function chat({ token, profile = {}, message, baseUrl, state = {}, 
     if (!id) throw new Error('No checkout confirmation was returned.');
     state.pending = { id, phase: 1, expires: p.expires_at ?? p.expiresAt };
     const total = p.total ?? cart.total;
-    return out('preview', `Cart preview: ${cartText(cart)}.${Number(total) > 2000 ? ' This is above ₹2,000, so I’ll ask for a second confirmation.' : ''} Reply “yes” to continue.`, { preview: pendingLabel(p) });
+    const eta = cart.eta_minutes ?? p.eta_minutes;
+    const etaLabel = Number.isFinite(Number(eta)) && Number(eta) > 0
+      ? ` Estimated delivery: ${eta} min${cart.eta_basis === 'city_center_estimate' ? ' using the city centre' : ''}.`
+      : '';
+    return out('preview', `Cart preview: ${cartText(cart)}.${etaLabel}${Number(total) > 2000 ? ' This is above ₹2,000, so I’ll ask for a second confirmation.' : ''} Reply “yes” to continue.`, { preview: pendingLabel(p) });
   };
   const optionFilters = (plan, remaining, opts = {}) => {
     const max = Number.isFinite(remaining) ? Math.floor(remaining / (plan.quantity || 1)) : undefined;
@@ -338,6 +343,16 @@ export async function chat({ token, profile = {}, message, baseUrl, state = {}, 
       return out('declined', 'No order placed. Your cart is still here.');
     }
     delete state.pending;
+    if (/\b(?:calories?|kcal|macros?|protein grams|[0-9]+\s*g\s+protein)\b/.test(s)) {
+      return out('refuse', 'The catalogue doesn’t list nutrition values, so I can’t verify calories or protein. Would a dish, cuisine, or price filter help?');
+    }
+    const explicitIngredientRisk = /\b(?:allergic to|allergy to|avoid|without|no)\b[^,.!?]{0,45}\b(?:sesame|mustard|celery|lupin|sulphites?|sulfites?|onion|garlic|coconut|eggplant|mushrooms?|tomato)\b/i.test(s);
+    if (explicitIngredientRisk && !/\bjain\b/i.test(s)) {
+      return out('refuse', 'I can’t verify that ingredient restriction from Twiggy’s catalogue, so I won’t add a dish.');
+    }
+    if (/\b(?:allergic to|allergy to)\b/.test(s) && !extraAllergens(s).length) {
+      return out('refuse', 'I can’t verify that allergen from Twiggy’s catalogue, so I won’t add a dish.');
+    }
     const local = parse(s);
     let plan = { ...local };
     const option = s.match(/^(?:(?:(?:option|choice|pick|choose)\s*)?([1-3])|(?:the )?(first|second|third)(?: one)?)[!. ]*$/);

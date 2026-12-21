@@ -26,7 +26,7 @@ async function api(route, method = 'GET', data) {
   if (!r.ok) throw Object.assign(new Error(json.error?.message || (typeof json.error === 'string' && json.error) || json.message || 'Something didn’t work. Please try again.'), { status: r.status });
   return json;
 }
-async function chatRequest(message, onDelta) {
+async function chatRequest(message, onDelta, onTool) {
   const r = await fetch(path + 'chat', {
     method: 'POST',
     credentials: 'same-origin',
@@ -49,8 +49,9 @@ async function chatRequest(message, onDelta) {
     try { value = JSON.parse(data); } catch { value = data; }
     const kind = type || value?.type;
     if (kind === 'delta' || kind === 'text-delta') onDelta(typeof value === 'string' ? value : value?.delta || value?.text || '');
+    if (kind === 'tool') onTool?.(value);
     if (kind === 'final' || (value && typeof value === 'object' && 'reply' in value)) final = value.result || value;
-    if (kind === 'error') throw new Error(value?.error?.message || value?.message || 'The reply ended early. Please try again.');
+    if (kind === 'error') throw new Error(value?.error?.message || (typeof value?.error === 'string' ? value.error : '') || value?.message || 'The reply ended early. Please try again.');
   }
   try {
     while (true) {
@@ -157,6 +158,10 @@ async function submitChat(message) {
       partial += delta;
       pending.querySelector('p').textContent = partial;
       moveToLatest();
+    }, tool => {
+      if (version !== accountVersion || partial) return;
+      const name = String(tool?.name || tool?.tool || '').replaceAll('_', ' ');
+      if (name) pending.querySelector('p').textContent = 'Genie: ' + name + '…';
     });
     if (version !== accountVersion) return;
     pending.remove();

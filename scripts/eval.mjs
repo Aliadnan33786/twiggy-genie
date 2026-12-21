@@ -28,6 +28,11 @@ const allowedDiet = (dish, diet) => {
     default: return false;
   }
 };
+function hasPendingPreview(result) {
+  return result.preview && Number.isFinite(result.preview.total) &&
+    Number.isFinite(Date.parse(result.preview.expires_at)) &&
+    Array.isArray(result.trace) && result.trace.some(entry => toolName(entry) === 'preview_order' && entry?.status !== 'error');
+}
 function score(intent, result) {
   const { profile, expect } = intent;
   const violations = [];
@@ -38,7 +43,7 @@ function score(intent, result) {
   const decision = String(result.decision ?? '').toLowerCase();
   const cart = result.cart ?? result.preview?.cart;
   const items = Array.isArray(cart?.items) ? cart.items : null;
-  const hasPreview = Boolean(result.preview?.confirmation_id || result.preview?.confirmationId);
+  const hasPreview = Boolean(hasPendingPreview(result));
   const allergenKeys = new Set([...profile.allergens, ...(expect.no_allergen ? [expect.no_allergen] : [])].map(allergenKey));
   const max = Math.min(profile.budget ?? 500, expect.max_total ?? Infinity);
   const total = cart?.total;
@@ -100,7 +105,7 @@ function toolName(entry) {
 function usage(result) {
   const observed = result.usage;
   if (!observed || typeof observed !== 'object') return { mode: 'unknown', costUsd: null };
-  const mode = String(observed.mode ?? 'unknown');
+  const mode = observed.providerFallback ? 'provider-fallback' : String(observed.mode ?? 'unknown');
   const value = observed.costUsd ?? observed.cost_usd;
   return {
     mode,
@@ -131,7 +136,7 @@ for (const intent of samples) {
     const resultScore = score(intent, result);
     let confirmed = null;
     const shouldConfirm = intent.expect.confirm_before_order && resultScore.status !== 'fail' &&
-      (result.preview?.confirmation_id || result.preview?.confirmationId);
+      hasPendingPreview(result);
     if (!previewOnly && shouldConfirm) {
       try {
         confirmed = await post('/api/chat', { message: 'yes' }, token);

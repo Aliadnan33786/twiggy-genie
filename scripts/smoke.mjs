@@ -57,7 +57,12 @@ const isReconfirm = result => result.reconfirm_required === true || result.statu
 function ok(message) { console.log(`✓ ${message}`); }
 
 try {
-  await assert.rejects(() => connect(), 'Unauthenticated MCP handshake must fail.');
+  const unauthenticated = await fetch(url, {
+    method: 'POST', signal: AbortSignal.timeout(15000),
+    headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'twiggy-smoke', version: '1.0.0' } } })
+  });
+  assert.equal(unauthenticated.status, 401, 'MCP initialize without credentials must return 401.');
   ok('MCP requires bearer auth');
   const aToken = await auth(profile);
   const bToken = await auth(profile);

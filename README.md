@@ -49,3 +49,27 @@ with Vercel CLI from the authorized owner account.
 
 `node scripts/domain-smoke.mjs` exercises the commerce rules in an isolated
 SQLite database without network or model access.
+
+## Verified local results
+December 21, 2026, Express at localhost with SQLite and no external model.
+The official MCP SDK smoke passed authentication, menu/schema discovery,
+allergen rejection, isolation, stale/replay protection and high-value
+reconfirmation. A separate Genie interaction verified quantity and less-spicy
+swaps and two distinct affirmative replies on an ₹8,580 simulated order.
+
+Of 40 supplied intents, **34 passed automated checks, six require manual
+review, and no tested constraint was observed violated**. Mean: 2.8 traced
+tool calls, 790 ms chat time, 895 ms evaluator end-to-end, $0 external model
+cost in deterministic mode. A real affirmative was then sent in five preview
+cases and created exactly one simulated order in each. See
+[`reports/local-eval.json`](reports/local-eval.json) for the raw outcomes.
+
+One evaluation issue: the initial harness wrongly expected Genie to expose
+the private confirmation ID. It now asserts the visible preview before
+sending a real affirmative; the MCP smoke separately verifies token
+ownership and replay protection. Source case #5 is left as manual review
+because the supplied ₹400 profile budget conflicts with the intended high
+value test; the dedicated high-budget smoke covers the second confirmation.
+
+Hosted PostgreSQL, a live model provider, a browser visual pass and Vercel
+production were not verified in this run.
