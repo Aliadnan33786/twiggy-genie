@@ -29,3 +29,14 @@ fresh isolated demo accounts. Per-instance throttling is a basic guard, not a
 global quota. For a public deployment configure database retention, distributed
 rate limits and LLM provider quotas. Never put API keys in chat, source or reports.
 Use a separate PostgreSQL database for the demo.
+
+## All-in budget and demo fees
+A standalone candidate quote and a real cart use the same server-side pricing
+function. Empty carts cost ₹0. The simulated fee is charged once per
+single-restaurant cart, not once per dish. The UI and chat disclose food,
+delivery, the platform fee and the final payable total; the backend compares
+that total with the cap in integer paise. Confirmations pin both the cart
+version and the fee breakdown. A real user must explicitly clear an existing
+budget constraint; if no result matches, Genie leaves the cart alone and may
+show labeled tradeoffs. There are no coupons, real payments or claims about
+real delivery charges.

@@ -61,7 +61,9 @@ function extraAllergens(s) {
   return canonAllergens(out);
 }
 function cashCap(s) {
-  const candidates = s.matchAll(/(?:\b(?:under|below|within|up to|max(?:imum)?|budget(?: of| is| up to)?|less than|at most|upto)\b\s*[:=]?\s*(?:₹|rs\.?\s*|inr\s*)?\s*([1-9][\d,]{0,7})(?!\d)|(?:₹|\brs\.?\s*|\binr\s*)\s*([1-9][\d,]{0,7})(?!\d)|\b([1-9][\d,]{0,7})\s*(?:rs\.?|rupees)?\s*(?:ke andar|tak)\b)/gi);
+  const stated = s.match(/\b(?:i (?:only )?have|i(?:’|')ve got|my budget is)\s+(?:only\s+)?(?:₹|rs\.?\s*|inr\s*)?([1-9][\d,]{0,7}(?:\.\d{1,2})?)\s*(?:rupees|rs\.?|inr)\b/i);
+  if (stated) return number(Number(stated[1].replace(/,/g, '')));
+  const candidates = s.matchAll(/(?:\b(?:under|below|within|up to|max(?:imum)?|budget(?: of| is| up to)?|less than|at most|upto)\b\s*[:=]?\s*(?:₹|rs\.?\s*|inr\s*)?\s*([1-9][\d,]{0,7}(?:\.\d{1,2})?)(?!\d)|(?:₹|\brs\.?\s*|\binr\s*)\s*([1-9][\d,]{0,7}(?:\.\d{1,2})?)(?!\d)|\b([1-9][\d,]{0,7}(?:\.\d{1,2})?)\s*(?:rs\.?|rupees)?\s*(?:ke andar|tak)\b)/gi);
   for (const found of candidates) {
     if (/^\s*(?:mins?|minutes?|hours?|ghante)\b/i.test(s.slice(found.index + found[0].length))) continue;
     return number(Number((found[1] || found[2] || found[3]).replace(/,/g, '')));
@@ -84,6 +86,7 @@ function qtyRequested(s) {
     new RegExp(`\\b(?:make (?:it|that)|change (?:it|that) to|quantity(?: to| is)?|qty)\\s+${'(' + nword + ')'}\\b`, 'i'),
     new RegExp(`\\bfor\\s+(${nword})(?:\\s+(?:people|persons))?\\s*(?:$|[,!.])`, 'i'),
     new RegExp(`(?:^|\\b(?:order|get|add|need|want|chahiye)\\s+)(${nword})\\s*(?:x\\s*)?(?=(?:paneer|veg|chicken|egg|prawn|biryani|dosa|idli|mutton|of|portions?))`, 'i'),
+    new RegExp(`\\b(?:order|get|add|need|want|chahiye)\\s+(${nword})(?:\\s*x)?\\s+(?!(?:minutes?|mins?|hours?|hrs?|rupees|rs|inr|kcal|calories?|pm|am)\\b)(?=[a-z])`, 'i'),
     new RegExp(`\\b(${nword})\\s*(?:portions?|servings?|plates?)\\b`, 'i'),
   ]) {
     const m = s.match(re);
@@ -96,8 +99,10 @@ function parse(s) {
   const hot = !mild && !medium && /\b(?:spicy|teekha|teekhi|tikha|tikhi|chatpata|extra hot)\b/.test(s);
   const dish = dishQuery(s);
   const cu = Object.entries(cuisines).find(([k]) => new RegExp(`\\b${k}\\b`).test(s))?.[1];
-  const restaurant = s.match(/\bfrom\s+([a-z][a-z\d ]{2,48})(?=,|\.|$|\s+(?:under|within|without|no|with|please|less than)\b)/)?.[1]?.trim();
-  const code = s.match(/\b([dr]\d{3,5})\b/i)?.[1]?.toUpperCase();
+  const namedRestaurant = s.match(/\bfrom\s+([a-z][a-z\d ]{2,48}?)(?=,|\.|$|\s+(?:under|within|without|no|with|please|including|budget|less than)\b)/)?.[1]?.trim();
+  const restaurantId = s.match(/\b(r\d{3,5})\b/i)?.[1]?.toUpperCase();
+  const dishId = s.match(/\b(d\d{3,5})\b/i)?.[1]?.toUpperCase();
+  const restaurant = /^r\d{3,5}$/i.test(namedRestaurant ?? '') ? undefined : namedRestaurant;
   const quantity = qtyRequested(s);
   const budget = cashCap(s);
   const maxEta = timeCap(s);
@@ -110,9 +115,12 @@ function parse(s) {
   else if (/\b(?:make (?:it|that)|change (?:it|that) to|quantity(?: to)?|qty)\b/.test(s) && quantity) intent = 'quantity';
   else if (/\b(?:view|show|check|what(?:'s| is) in)\b.*\bcart\b|^cart[!.? ]*$/.test(s)) intent = 'cart';
   else if (/^(?:checkout|check out|preview(?: (?:my |the )?order)?|review(?: (?:my |the )?order)?)[.!? ]*$/.test(s)) intent = 'preview';
-  else if (dish || cu || code || restaurant || budget || maxEta || mild || hot || medium || /\b(?:jain|gluten free|vegetarian|light (?:meal|dinner|lunch)|noodles)\b/.test(s)) intent = /^\s*(?:show|find|list|suggest|recommend|what|anything available)\b/.test(s) ? 'search' : 'order';
+  else if (dish || cu || dishId || restaurantId || restaurant || budget || maxEta || mild || hot || medium || /\b(?:jain|gluten free|vegetarian|light (?:meal|dinner|lunch)|noodles)\b/.test(s)) intent = /(?:^|[,.!?]\s*)(?:show|find|list|suggest|recommend|what|anything available)\b/.test(s) || /\b(?:find|show|suggest|recommend) (?:me |us )/.test(s) ? 'search' : 'order';
   else if (/\b(?:recommend|suggest|hungry|something|food|meal|dinner|lunch|breakfast|order|namaste|kuch)\b/.test(s)) intent = 'clarify';
-  return compact({ intent, query: dish, cuisine: cu, max_price: budget, max_eta: maxEta, quantity, restaurant, restaurant_id: code?.startsWith('R') ? code : undefined, dish_id: code?.startsWith('D') ? code : undefined, diet: explicitDiet(s), allergens: extraAllergens(s), spice_min: hot ? 4 : medium ? 3 : undefined, spice_max: mild ? 2 : medium ? 3 : undefined });
+  // A price alone establishes the cap, not permission to select and add a dish.
+  if (intent === 'order' && budget != null && !dish && !cu && !dishId && !restaurantId && !restaurant
+      && !/\b(?:order|add|get me|get us|buy|i want|i need|anything|something|meal|lunch|dinner|breakfast|chahiye)\b/.test(s)) intent = 'clarify';
+  return compact({ intent, query: dish, cuisine: cu, max_price: budget, max_eta: maxEta, quantity, restaurant, restaurant_id: restaurantId, dish_id: dishId, diet: explicitDiet(s), allergens: extraAllergens(s), spice_min: hot ? 4 : medium ? 3 : undefined, spice_max: mild ? 2 : medium ? 3 : undefined });
 }
 function parseTool(result) {
   let value = result?.structuredContent;
@@ -151,15 +159,40 @@ function chooseDish(dishes, filters) {
     .filter((d) => !filters.allergens?.length || Array.isArray(d.allergens) && !canonAllergens(d.allergens).some((a) => filters.allergens.includes(a)))
     .filter((d) => !filters.allergens?.some((a) => intrinsicAllergens[a]?.test(d.name)))
     .filter((d) => !filters.diet || !d.veg_type || (filters.diet === 'jain' ? d.jain_friendly === true : filters.diet === 'veg' ? d.veg_type === 'veg' : filters.diet === 'eggetarian' ? ['veg', 'egg'].includes(d.veg_type) : true))
-    .filter((d) => filters.max_price == null || Number(d.price) <= filters.max_price)
     .filter((d) => filters.max_eta == null || Number(d.eta_minutes ?? d.eta ?? d.delivery_eta_minutes) <= filters.max_eta)
     .filter((d) => filters.spice_min == null || Number(d.spice_level) >= filters.spice_min)
     .filter((d) => filters.spice_max == null || Number(d.spice_level) <= filters.spice_max)
     .sort((a,b) => Number(b.rating ?? 0) - Number(a.rating ?? 0) || Number(a.price ?? 999999) - Number(b.price ?? 999999));
 }
-function describe(d) {
-  const eta = d.eta_minutes ?? d.eta ?? d.delivery_eta_minutes;
-  return `${d.name}${d.restaurant_name ? ` from ${d.restaurant_name}` : ''} (${rupees(d.price)}${Number.isFinite(Number(eta)) ? `, ${eta} min` : ''})`;
+const quotedMoney = (x) => typeof x === 'number' && Number.isFinite(x) && x >= 0 ? x : undefined;
+const etaOf = (d) => number(d.eta_minutes ?? d.eta ?? d.delivery_eta_minutes, 1, 600);
+function projectedTotal(d, cart, replaceItem) {
+  if (!cart.items?.length) return quotedMoney(d.total);
+  if (!replaceItem) return quotedMoney(d.estimated_cart_total);
+  if (quotedMoney(d.estimated_replacement_total) != null) return d.estimated_replacement_total;
+  if (d.restaurant_id !== (replaceItem.restaurant_id ?? cart.restaurant_id)) return undefined;
+  // Same-restaurant replacement keeps the already-quoted order fees unchanged.
+  const previous = quotedMoney(cart.total);
+  const removed = quotedMoney(replaceItem.line_total ?? replaceItem.subtotal)
+    ?? (quotedMoney(replaceItem.price ?? replaceItem.unit_price) * number(replaceItem.quantity, 1, 50));
+  return quotedMoney(previous - removed + quotedMoney(d.subtotal));
+}
+function projectedEta(d, cart, replaceItem) {
+  const line = etaOf(d);
+  if (!cart.items?.length) return line;
+  const provided = number(d.estimated_cart_eta_minutes, 1, 600);
+  if (provided != null) return provided;
+  if (line == null) return undefined;
+  if (!replaceItem) {
+    const existing = etaOf(cart);
+    return existing != null ? Math.max(existing, line) : undefined;
+  }
+  const remaining = cart.items.filter((x) => (x.dish_id ?? x.id) !== (replaceItem.dish_id ?? replaceItem.id)).map(etaOf);
+  return remaining.every((eta) => eta != null) ? Math.max(line, ...remaining) : undefined;
+}
+function describe(d, hasCart) {
+  const eta = d.quoted_eta;
+  return `${d.name}${d.restaurant_name ? ` from ${d.restaurant_name}` : ''} (${rupees(d.quoted_total)} ${hasCart ? 'new cart total' : 'total with fees'}${eta != null ? `, ${eta} min` : ''})`;
 }
 function menuRestaurants(result) {
   const pool = Array.isArray(result) ? result : result?.restaurants ?? result?.items ?? result?.results ?? [];
@@ -170,10 +203,10 @@ function scopedPlan(plan, local, profile, state) {
   const explicit = (diet) => ['veg', 'jain', 'eggetarian', 'nonveg'].includes(diet) ? diet : undefined;
   const profileBudget = number(profile.budget ?? profile.default_budget, 1);
   const requested = maxIn(local.max_price, number(plan.max_price, 1));
-  const maxPrice = maxIn(requested ?? old.max_price, profileBudget);
+  const maxPrice = maxIn(maxIn(requested, old.max_price), profileBudget);
   const extras = canonAllergens([...(old.extra_allergens ?? []), ...(local.allergens ?? []), ...(Array.isArray(plan.allergens) ? plan.allergens.filter((a) => Object.hasOwn(allergens, a)) : [])]);
   const diet = safeDiet(safeDiet(explicit(profile.diet), explicit(old.diet)), explicit(local.diet) ?? explicit(plan.diet));
-  const maxEta = maxIn(local.max_eta, number(plan.max_eta, 1, 600)) ?? old.max_eta;
+  const maxEta = maxIn(maxIn(local.max_eta, number(plan.max_eta, 1, 600)), old.max_eta);
   state.constraints = compact({ max_price: maxPrice, max_eta: maxEta, diet, extra_allergens: extras });
   return compact({
     query: nonempty(local.query ?? plan.query),
@@ -231,7 +264,12 @@ function patchResult(result, cart) {
 function cartText(cart) {
   if (!cart.items?.length) return 'Your cart is empty.';
   const lines = cart.items.map((x) => `${x.quantity ?? 1} × ${x.name ?? x.dish_name ?? x.dish_id}`).join(', ');
-  return `${lines} · ${rupees(cart.total ?? cart.total_price)}`;
+  const total = quotedMoney(cart.total ?? cart.total_price);
+  const [food, delivery, platform] = [cart.subtotal, cart.delivery_fee, cart.platform_fee].map(quotedMoney);
+  const cost = food != null && delivery != null && platform != null && total != null
+    ? `Food ${rupees(food)} + delivery ${rupees(delivery)} + platform fee ${rupees(platform)} = ${rupees(total)} total`
+    : total != null ? `${rupees(total)} total` : 'Total not available';
+  return `${lines}. ${cost}.`;
 }
 function pendingLabel(result) {
   const p = { ...result };
@@ -271,7 +309,7 @@ export async function chat({ token, profile = {}, message, baseUrl, state = {}, 
   const out = (decision, reply, extra = {}) => ({ decision, reply, trace, cart, usage, ...extra });
   const text = typeof message === 'string' ? message.trim().slice(0, 1300) : '';
   const s = normalize(text);
-  const ask = (reply = 'What sounds good: a cuisine, a dish, or a budget?') => out('clarify', reply);
+  const ask = (reply = 'What sounds good: a cuisine, a dish, or a total budget including fees?') => out('clarify', reply);
   const preview = async () => {
     if (!cart.items?.length) return out('refuse', 'Your cart is empty. Tell me what you’d like to order first.');
     const restrictions = state.constraints ?? {};
@@ -287,23 +325,23 @@ export async function chat({ token, profile = {}, message, baseUrl, state = {}, 
     const etaLabel = Number.isFinite(Number(eta)) && Number(eta) > 0
       ? ` Estimated delivery: ${eta} min${cart.eta_basis === 'city_center_estimate' ? ' using the city centre' : ''}.`
       : '';
-    return out('preview', `Cart preview: ${cartText(cart)}.${etaLabel}${Number(total) > 2000 ? ' This is above ₹2,000, so I’ll ask for a second confirmation.' : ''} Reply “yes” to continue.`, { preview: pendingLabel(p) });
+    return out('preview', `Cart preview: ${cartText(cart)}${etaLabel}${Number(total) > 2000 ? ' This is above ₹2,000, so I’ll ask for a second confirmation.' : ''} Reply “yes” to continue.`, { preview: pendingLabel(p) });
   };
-  const optionFilters = (plan, remaining, opts = {}) => {
-    const max = Number.isFinite(remaining) ? Math.floor(remaining / (plan.quantity || 1)) : undefined;
-    return compact({
-      query: plan.query, cuisine: plan.cuisine, restaurant_id: plan.restaurant_id, restaurant_name: plan.restaurant,
-      max_price: max, max_eta: plan.max_eta, min_spice: plan.spice_min, max_spice: plan.spice_max,
-      diet: plan.diet, exclude_allergens: plan.allergens, quantity: plan.quantity, ...opts,
-    });
-  };
-  const findOptions = async (plan, filter, exclude) => {
-    const res = await tool('search_restaurants', compact(filter));
+  const optionFilters = (plan, opts = {}, replaceItem) => compact({
+    query: plan.query, cuisine: plan.cuisine, restaurant_id: plan.restaurant_id, restaurant_name: plan.restaurant,
+    budget: plan.max_price, max_eta: plan.max_eta, min_spice: plan.spice_min, max_spice: plan.spice_max,
+    diet: plan.diet, exclude_allergens: plan.allergens, quantity: plan.quantity, limit: plan.dish_id ? 75 : undefined,
+    append_to_cart: cart.items?.length && !replaceItem ? true : undefined,
+    replace_dish_id: replaceItem ? (replaceItem.dish_id ?? replaceItem.id) : undefined,
+    ...opts,
+  });
+  const findOptions = async (plan, filter, { exclude, replaceItem, maxTotal = filter.budget } = {}) => {
+    const res = await tool('search_restaurants', filter);
     let dishes = collectMatches(res);
     if (!dishes.length) {
       for (const r of menuRestaurants(res)) {
         const rId = r.id ?? r.restaurant_id;
-        const reps = await tool('get_menu', { restaurant_id: rId });
+        const reps = await tool('get_menu', { ...filter, restaurant_id: rId });
         dishes.push(...collectMatches(reps).map((d) => ({ restaurant_id: rId, restaurant_name: r.name, ...d })));
         if (dishes.length >= 30) break;
       }
@@ -311,7 +349,28 @@ export async function chat({ token, profile = {}, message, baseUrl, state = {}, 
     if (plan.restaurant) {
       dishes = dishes.filter((d) => (d.restaurant_name ?? '').toLowerCase().includes(plan.restaurant));
     }
-    return chooseDish(dishes, { ...filter, spice_min: filter.min_spice, spice_max: filter.max_spice, allergens: filter.exclude_allergens, dish_id: plan.dish_id, exclude });
+    return chooseDish(dishes, { ...filter, spice_min: filter.min_spice, spice_max: filter.max_spice, allergens: filter.exclude_allergens, dish_id: plan.dish_id, exclude })
+      .map((d) => ({ ...d, quoted_total: projectedTotal(d, cart, replaceItem), quoted_eta: projectedEta(d, cart, replaceItem) }))
+      .filter((d) => d.quoted_total != null && (maxTotal == null || d.quoted_total <= maxTotal))
+      .filter((d) => filter.max_eta == null || d.quoted_eta != null && d.quoted_eta <= filter.max_eta);
+  };
+  const tradeoffs = async (plan, { exclude, replaceItem } = {}) => {
+    const hasCart = !!cart.items?.length;
+    const quotes = [];
+    if (plan.max_eta != null) {
+      const slower = (await findOptions(plan, optionFilters(plan, { max_eta: undefined, limit: 75 }, replaceItem), { exclude, replaceItem }))
+        .filter((d) => d.quoted_eta != null && d.quoted_eta > plan.max_eta)
+        .sort((a, b) => a.quoted_eta - b.quoted_eta || a.quoted_total - b.quoted_total)[0];
+      if (slower) quotes.push(`${describe(slower, hasCart)} is over your ${plan.max_eta}-minute limit`);
+    }
+    const profileBudget = number(profile.budget ?? profile.default_budget, 1);
+    if (plan.max_price != null && profileBudget != null && plan.max_price < profileBudget) {
+      const pricier = (await findOptions(plan, optionFilters(plan, { budget: undefined, limit: 75 }, replaceItem), { exclude, replaceItem, maxTotal: profileBudget }))
+        .filter((d) => d.quoted_total > plan.max_price)
+        .sort((a, b) => a.quoted_total - b.quoted_total || (a.quoted_eta ?? Infinity) - (b.quoted_eta ?? Infinity))[0];
+      if (pricier) quotes.push(`${describe(pricier, hasCart)} is over your ${rupees(plan.max_price)} total budget`);
+    }
+    return quotes;
   };
   try {
     await client.connect(transport);
@@ -387,7 +446,10 @@ export async function chat({ token, profile = {}, message, baseUrl, state = {}, 
       const order = result.order ?? result;
       return out(plan.intent === 'track' ? 'tracking' : 'cancelled', `Order ${order.id ?? orderId}: ${String(order.status ?? '').toLowerCase().replaceAll('_', ' ')}.`, { order });
     }
-    if (plan.intent === 'clarify' || plan.intent === 'unknown') return ask();
+    if (plan.intent === 'clarify' || plan.intent === 'unknown') {
+      if (local.max_price != null) return ask(`Got it: ${rupees(filters.max_price)} total, including fees. What would you like me to look for?`);
+      return ask();
+    }
     const items = cart.items ?? [];
     if (['quantity', 'remove', 'swap'].includes(plan.intent)) {
       const target = plan.intent === 'swap' ? s.match(/\b(?:swap|replace)\s+(?:the\s+)?(.+?)\s+(?:for|with|to)\s+(.+)$/) : undefined;
@@ -409,43 +471,37 @@ export async function chat({ token, profile = {}, message, baseUrl, state = {}, 
       const swapFilters = { ...filters, query: swapQuery, quantity: item.quantity ?? 1, restaurant: undefined, restaurant_id: item.restaurant_id ?? cart.restaurant_id };
       if (/\bless spicy\b/.test(s) && Number.isFinite(Number(item.spice_level))) swapFilters.spice_max = Math.min(Number(item.spice_level) - 1, 4);
       if (swapFilters.spice_max != null && swapFilters.spice_max < 1) return out('refuse', 'That item is already at the mildest spice level. Want a different dish instead?');
-      const free = (filters.max_price ?? Infinity) - Number(cart.total ?? 0) + Number(item.price ?? item.unit_price ?? 0) * swapFilters.quantity;
-      if (free < 1) return out('refuse', 'There’s no room for a replacement within the current budget.');
-      const options = await findOptions(swapFilters, optionFilters(swapFilters, free), id);
-      if (!options.length) return out('refuse', 'I couldn’t find a matching swap at that restaurant. I left your cart as it was.');
+      const replaceContext = { exclude: id, replaceItem: item, maxTotal: swapFilters.max_price };
+      const options = await findOptions(swapFilters, optionFilters(swapFilters, { limit: 75 }, item), replaceContext);
+      if (!options.length) {
+        const quotes = await tradeoffs(swapFilters, replaceContext);
+        if (quotes.length) return out('alternative', `No swap meets all your limits. ${quotes.join('; ')}. I left your cart unchanged. Want to try a different dish?`);
+        return out('refuse', 'I couldn’t find a matching swap at that restaurant within your limits. I left your cart as it was.');
+      }
       await tool('update_cart', { dish_id: id, replace_with: options[0].id, quantity: swapFilters.quantity, ...financialArgs });
       return await preview();
     }
     const directAllergen = Object.entries(intrinsicAllergens).find(([a, re]) => filters.query && filters.allergens.includes(a) && re.test(filters.query))?.[0];
     if (directAllergen) return out('refuse', `I won’t add that dish because it conflicts with your ${directAllergen.replace('_', ' ')} restriction. What other dish would you like to try?`);
-    const remaining = (filters.max_price ?? Infinity) - Number(cart.total ?? 0);
-    if (remaining < 1) return out('refuse', 'Your cart is already at its budget. Would you like to remove an item?');
+    if (filters.max_price != null && quotedMoney(cart.total) != null && cart.total >= filters.max_price) {
+      return out('refuse', `Your cart is already at or above your ${rupees(filters.max_price)} total budget, including fees. Would you like to remove an item?`);
+    }
     const restaurantId = filters.restaurant_id ?? cart.restaurant_id ?? items[0]?.restaurant_id;
     filters.restaurant_id = restaurantId;
     if (!filters.query && !filters.cuisine && !filters.dish_id && !filters.restaurant_id && !filters.restaurant && !filters.max_eta && !local.max_price && !filters.spice_min && !filters.spice_max && !local.diet && !(local.allergens?.length)) return ask();
-    const search = optionFilters(filters, remaining);
+    const search = optionFilters(filters);
     const options = await findOptions(filters, search);
     if (!options.length) {
       if (/\b(?:chinese)\b/.test(s) && filters.allergens.includes('soy')) return out('refuse', 'I couldn’t verify a Chinese dish that meets your soy restriction. Want me to look for another cuisine?');
-      if (filters.max_eta && filters.max_price && !filters.restaurant) {
-        const slower = (await findOptions(filters, { ...search, max_eta: undefined }))[0];
-        const profileBudget = number(profile.budget ?? profile.default_budget, 1);
-        const currentTotal = Number(cart.total ?? 0);
-        const pricier = profileBudget > filters.max_price
-          ? (await findOptions(filters, optionFilters(filters, profileBudget - currentTotal)))
-          [0] : undefined;
-        const options = [];
-        if (slower && Number(slower.eta_minutes) > filters.max_eta) options.push(`${describe(slower)} misses the time limit`);
-        if (pricier && Number(pricier.price) * filters.quantity + currentTotal > filters.max_price) options.push(`${describe(pricier)} misses the budget`);
-        if (options.length) return out('alternative', `Nothing matched both limits. Without relaxing diet or allergens: ${options.join('; ')}. Which limit, if any, can change? I haven’t changed your cart.`);
-      }
-      if (filters.quantity > 1 && Number.isFinite(remaining)) return out('refuse', `I couldn’t fit ${filters.quantity} portions into the current ${rupees(filters.max_price)} budget without changing your request. What budget or quantity would you like to use?`);
+      const quotes = await tradeoffs(filters);
+      if (quotes.length) return out('alternative', `Nothing matched all your limits. ${quotes.join('; ')}. I left your budget and cart unchanged. Want me to look for a different dish?`);
+      if (filters.quantity > 1 && filters.max_price != null) return out('refuse', `I couldn’t find ${filters.quantity} matching portions within your ${rupees(filters.max_price)} total budget, including fees. Would you like to try a different quantity?`);
       return out('refuse', filters.restaurant ? 'I couldn’t find that restaurant and an eligible dish in your city. What other restaurant would you like?' : 'I couldn’t find a dish that meets those constraints. I haven’t changed your cart. Would you like to change the timing or choose a different dish?');
     }
     if (plan.intent === 'search') {
       const picks = options.slice(0, 3);
       state.options = picks.map((d) => ({ id: d.id, restaurant_id: d.restaurant_id, plan: { ...filters, quantity: filters.quantity } }));
-      return out('alternative', `Here are the matching dishes:\n${picks.map((d, i) => `${i + 1}. ${describe(d)}`).join('\n')}\nTell me an option number to add it. I haven’t changed your cart.`);
+      return out('alternative', `Here are the matching dishes:\n${picks.map((d, i) => `${i + 1}. ${describe(d, !!cart.items?.length)}`).join('\n')}\nTell me an option number to add it. I haven’t changed your cart.`);
     }
     await tool('add_to_cart', { dish_id: options[0].id, quantity: filters.quantity, ...financialArgs });
     return await preview();

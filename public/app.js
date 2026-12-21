@@ -126,11 +126,20 @@ function renderCart(cart, preview) {
     ul.append(el('li', null, quantity + ' × ' + name + (total ? ' · ' + total : '')));
   }
   dom.cart.append(ul);
-  const total = currency(preview?.total ?? preview?.totalPrice ?? cart?.total ?? cart?.totalPrice ?? cart?.total_amount);
-  if (total) {
-    const row = el('p', 'total');
-    row.append(el('span', null, 'Total'), el('span', null, total));
-    dom.cart.append(row);
+  const breakdown = el('dl', 'cart-breakdown');
+  const addAmount = (label, value, final = false) => {
+    const amount = currency(value);
+    if (amount === null) return;
+    const row = el('div', final ? 'cart-amount total' : 'cart-amount');
+    row.append(el('dt', null, label), el('dd', null, amount));
+    breakdown.append(row);
+  };
+  addAmount('Items subtotal', cart?.subtotal);
+  addAmount('Delivery fee', cart?.delivery_fee);
+  addAmount('Platform fee', cart?.platform_fee);
+  addAmount('Total to pay', cart?.total ?? preview?.total ?? preview?.totalPrice ?? cart?.totalPrice ?? cart?.total_amount, true);
+  if (breakdown.childElementCount) {
+    dom.cart.append(breakdown, el('p', 'demo-note', 'Demo pricing only. No actual charge.'));
   }
   if (preview) dom.cart.append(el('p', 'notice', 'Review Genie’s preview, then reply “yes” to confirm.'));
 }

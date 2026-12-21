@@ -73,3 +73,20 @@ value test; the dedicated high-budget smoke covers the second confirmation.
 
 Hosted PostgreSQL, a live model provider, a browser visual pass and Vercel
 production were not verified in this run.
+
+## All-in customer flow
+Try “I have 300 rupees. Find me anything vegetarian including delivery and all.”
+Options list the full simulated total. Selecting an option creates a preview
+with the fee breakdown; saying “yes” places only the previewed simulated order.
+If there is no compliant match, Genie does not add an over-budget item.
+`npm run test:budget` tests the exact ₹300 and ₹299.99 boundary over the
+official MCP client, zero fees on empty carts, quantity changes without
+duplicate fees, named-restaurant language, preview invalidation, and checkout.
+The mobile-width Chromium flow was exercised from sign-up through order
+tracking and sign-out; this does not claim a native iPhone Safari pass.
+
+The all-in deterministic run recorded 33 verified passes, seven for manual
+review and zero observed constraint violations. One formerly accepted dish is
+now quoted at ₹302 with fees; the agent did not add it to a ₹300 cart. See the
+[new report](reports/local-eval-all-in.json). The earlier report documents
+the item-only build, not the current checkout.

@@ -70,7 +70,7 @@ app.get('/api/session',async(req,res)=>{const x=await user(req,res);if(!x)return
 
 const num=z.number(), str=z.string(), bool=z.boolean(), list=z.array(str);
 const shape=(spec)=>Object.fromEntries(Object.entries(spec).map(([k,v])=>[k,v.optional()]));
-const find={query:str,cuisine:str,city:str,diet:str,veg:bool,jain_friendly:bool,allergens:list,exclude_allergens:list,max_price:num,maxPrice:num,budget:num,min_rating:num,max_eta:num,max_eta_minutes:num,maxEta:num,spice_min:num,spice_max:num,min_spice:num,max_spice:num,restaurant_id:str,restaurantId:str,restaurant_name:str,quantity:num,limit:num};
+const find={query:str,cuisine:str,city:str,diet:str,veg:bool,jain_friendly:bool,allergens:list,exclude_allergens:list,max_price:num,maxPrice:num,budget:num,min_rating:num,max_eta:num,max_eta_minutes:num,maxEta:num,spice_min:num,spice_max:num,min_spice:num,max_spice:num,restaurant_id:str,restaurantId:str,restaurant_name:str,quantity:num,append_to_cart:bool,replace_dish_id:str,limit:num};
 const patch={dish_id:str,dishId:str,item_id:str,quantity:num,diet:str,allergens:list,exclude_allergens:list,max_total:num,budget:num,max_price:num,max_eta:num,replace_dish_id:str,replaceDishId:str,remove_dish_id:str,replace_with:str};
 const toolSpecs={
 search_restaurants:['Search open restaurants and matching dishes. Use structured price, diet, allergen, rating, spice and ETA filters.',find],
