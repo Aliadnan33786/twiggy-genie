@@ -84,3 +84,24 @@ heartbeats and a final fallback in 8.2 seconds. Actual Chromium normal and
 artificial streaming/recovery tests passed without JS errors.
 See [raw response regression](reports/response-regression.json) and
 [40-intent report](reports/local-eval-response.json).
+
+## Hosted retest
+
+The updated deployment returned Vercel response IDs with the Singapore
+function region (sin1), via Mumbai edge. Repeated the same normal synthetic
+requests:
+
+| Prompt | Before | After |
+| --- | ---: | ---: |
+| Exact misspelled nutrition request | 11.179 s | 4.518 s |
+| Hello | 5.033 s | 2.331 s |
+| Cheapest vegetarian under ₹400 | 5.981 s | 0.624 s |
+
+The nutrition request returned three actual budget-compliant alternatives
+with a clear caveat, two tool events instead of four, and no preview/order.
+[Raw hosted timing observations](reports/hosted-response-timing.json).
+These are individual sequential network observations, not an SLA; cold
+starts and traffic vary. All 15 functional suites and actual local browser
+flows passed. The additional headless browser navigation to the public URL
+returned a network error in that runner; do not claim a hosted browser pass
+from it. Direct hosted SSE and region checks did succeed.

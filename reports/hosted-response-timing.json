@@ -1,0 +1,37 @@
+{
+  "method": "Three sequential ordinary test-account requests; single observations, not a load benchmark. Before and after from cloud in India routing.",
+  "beforeFunctionRegion": "iad1",
+  "afterFunctionRegion": "sin1",
+  "measurements": [
+    {
+      "prompt": "i need something under 400 with high protien and low caloeries",
+      "beforeMs": 11179,
+      "afterMs": 4518,
+      "beforeToolEvents": 4,
+      "afterToolEvents": 2,
+      "beforeDecision": "preview",
+      "afterDecision": "alternative",
+      "afterReply": "Twiggy’s menu doesn’t list nutrition values, so I can’t verify which dishes are high-protein or low-calorie. Here are menu options that fit your other limits, not verified nutrition matches:\n1. Idli Sambar (Combo) from Sweet Corner 85 (₹302 total with fees, 24 min)\n2. Dal Makhani (Special) from Dosa Junction 97 (₹322 total with fees, 35 min)\n3. Masala Dosa (Large) from Sweet Corner 85 (₹302 total with fees, 24 min)\nPick a number to add that optio"
+    },
+    {
+      "prompt": "hello",
+      "beforeMs": 5033,
+      "afterMs": 2331,
+      "beforeToolEvents": 1,
+      "afterToolEvents": 1,
+      "beforeDecision": "clarify",
+      "afterDecision": "clarify",
+      "afterReply": "I can find Twiggy dishes by cuisine, diet, budget including fees, and delivery time. I can also show your cart or track an order. Try “show vegetarian dishes under ₹300”."
+    },
+    {
+      "prompt": "show me the cheapest vegetarian options under 400 including fees",
+      "beforeMs": 5981,
+      "afterMs": 624,
+      "beforeToolEvents": 2,
+      "afterToolEvents": 2,
+      "beforeDecision": "alternative",
+      "afterDecision": "alternative",
+      "afterReply": "Lowest totals with fees:\n1. Dabeli (Large) from Urban Junction 109 (₹124 total with fees, 24 min)\n2. Bhel Puri from Urban Junction 109 (₹124 total with fees, 24 min)\n3. Vada Pav (Large) from Urban Junction 109 (₹124 total with fees, 26 min)\nPick a number to add that option and preview the total. I haven’t changed your cart."
+    }
+  ]
+}
