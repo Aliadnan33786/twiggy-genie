@@ -384,3 +384,13 @@ Genie, repeat/support, responsiveness and real image decode were verified
 in Chromium at desktop/mobile viewport widths. Owner insights additionally
 passed 320px. [Combined regression](reports/explore-regression.json) and
 [independent checks](reports/explore-independent.json).
+
+Hosted storefront smoke verified the new guest list (20 Bengaluru restaurants),
+a real public menu (25 seeded dishes), six-city owner snapshot, versioned
+photo asset, a three-portion movie-snack suggestion under ₹600 (₹392), and
+Smart Compare's distinct ₹180 cheapest, 19-minute fastest and 4.9-rated
+choices. Both recommendation requests were read-only; observed response
+times were 502 ms and 446 ms respectively. This is a synthetic test with
+specific seeded coordinates, not a latency guarantee. The tested live
+model mode was still deterministic.
+[Hosted storefront smoke](reports/hosted-explore-smoke.json).
