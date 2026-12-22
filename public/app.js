@@ -8,7 +8,7 @@ const dom = {
 const path = '/api/';
 const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 });
 let profile, mode = 'login', queuedDraft = '', currentOrder = null;
-let accountVersion = 0;
+let accountVersion = 0, activeChat, leaving = false;
 let tracker = 0, lastStatus = null;
 function stopTracking() { clearTimeout(tracker); tracker = 0; }
 const el = (tag, classes, content) => {
@@ -20,18 +20,22 @@ const el = (tag, classes, content) => {
 const isNumber = v => v !== null && v !== '' && v !== undefined && Number.isFinite(Number(v));
 const currency = v => isNumber(v) ? money.format(Number(v)) : null;
 async function api(route, method = 'GET', data) {
+  const version = accountVersion;
   const r = await fetch(path + route, {
-    method, credentials: 'same-origin',
+    method, credentials: 'same-origin', redirect: 'error', cache: 'no-store',
     ...(data === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
   });
   const json = await r.json().catch(() => ({}));
+  if (r.status === 401 && profile && version === accountVersion && !route.startsWith('auth/')) {
+    clearAccount('Your session ended. Sign in to start a new chat.');
+  }
   if (!r.ok) throw Object.assign(new Error(json.error?.message || (typeof json.error === 'string' && json.error) || json.message || 'Something didn’t work. Please try again.'), { status: r.status });
   return json;
 }
-async function chatRequest(message, onDelta, onTool) {
+async function chatRequest(message, onDelta, onTool, signal) {
   const r = await fetch(path + 'chat', {
     method: 'POST',
-    credentials: 'same-origin',
+    credentials: 'same-origin', redirect: 'error', cache: 'no-store', signal,
     headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream, application/json' },
     body: JSON.stringify({ message })
   });
@@ -89,7 +93,42 @@ function account(p) {
   }
   void loadHistory();
 }
+function clearAccount(message) {
+  const oldChat = activeChat;
+  activeChat = null;
+  account(null);
+  oldChat?.abort();
+  stopVoice();
+  stopReading();
+  voiceNotice('');
+  currentOrder = null;
+  queuedDraft = '';
+  dom.input.value = '';
+  dom.send.disabled = false;
+  dom.messages.removeAttribute('aria-busy');
+  dom.messages.replaceChildren();
+  $('order-card').hidden = true;
+  $('order-state').textContent = '';
+  $('order-progress').replaceChildren();
+  $('support-case').replaceChildren();
+  $('support-error').textContent = '';
+  $('support-form').reset();
+  dom.form.reset();
+  clearDemoCredentials();
+  if ($('cart-sheet').open) $('cart-sheet').close();
+  renderCart();
+  if (message) bubble('genie', message);
+}
+const accountChanges = (() => {
+  try { return typeof window.BroadcastChannel === 'function' ? new window.BroadcastChannel('twiggy-account') : null; }
+  catch { return null; }
+})();
+accountChanges?.addEventListener('message', event => {
+  if (profile && event.data === 'session-changed') clearAccount('Your session changed in another tab. Sign in to continue.');
+});
 function setMode(next) {
+  if (!$('demo-credentials').hidden) dom.form.reset();
+  clearDemoCredentials();
   mode = next;
   const signup = mode === 'signup', fields = $('signup-fields');
   fields.hidden = !signup;
@@ -210,7 +249,10 @@ function renderCart(cart, preview) {
     dom.cart.append(actions);
   }
 }
-const orderId = order => order?.id || order?.order_id || order?.orderId;
+function orderId(order) {
+  const id = order?.id || order?.order_id || order?.orderId;
+  return typeof id === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id) ? id : null;
+}
 const orderStatus = order => String(order?.status || order?.state || '').toLowerCase().replaceAll('_', ' ');
 const displayStatus = status => status ? status[0].toUpperCase() + status.slice(1) : 'Status unavailable';
 function draftMessage(text) {
@@ -357,8 +399,8 @@ $('support-form').addEventListener('submit', async event => {
 });
 
 function renderOrder(order) {
-  if (!order) return;
-  const newId = order.id || order.order_id || order.orderId || currentOrder;
+  const newId = orderId(order);
+  if (!newId) return;
   if (newId !== currentOrder) lastStatus = null;
   currentOrder = newId;
   const status = orderStatus(order) || 'placed';
@@ -395,9 +437,13 @@ function renderOrder(order) {
   }
 }
 async function submitChat(message) {
-  if (dom.send.disabled) return;
+  if (dom.send.disabled || leaving) return;
   if (!profile) { queuedDraft = message; openAuth(); return; }
   const version = accountVersion;
+  const controller = new AbortController();
+  activeChat = controller;
+  dom.cart.querySelector('.confirmation-actions')?.remove();
+  dom.cart.querySelector('.notice')?.remove();
   for (const button of dom.messages.querySelectorAll('.rec-card')) button.disabled = true;
   dom.input.value = '';
   dom.send.disabled = true;
@@ -415,7 +461,7 @@ async function submitChat(message) {
       if (version !== accountVersion || partial) return;
       const name = String(tool?.name || tool?.tool || '').replaceAll('_', ' ');
       if (name) pending.querySelector('p').textContent = 'Genie: ' + name + '…';
-    });
+    }, controller.signal);
     if (version !== accountVersion) return;
     pending.remove();
     const reply = bubble('genie', result.reply || 'No reply yet.');
@@ -435,17 +481,19 @@ async function submitChat(message) {
     pending.remove();
     if (version !== accountVersion) return;
     if (e.status === 401) {
-      account(null);
-      queuedDraft = message;
+      clearAccount('Your session ended. Sign in to start a new chat.');
       openAuth();
+      return;
     }
     bubble('error', e.message);
     dom.input.value = message;
   } finally {
-    dom.send.disabled = false;
-    dom.messages.removeAttribute('aria-busy');
-    for (const button of dom.cart.querySelectorAll('.confirmation-actions button')) button.disabled = false;
-    moveToLatest();
+    if (activeChat === controller && accountVersion === version) {
+      activeChat = null;
+      dom.send.disabled = false;
+      dom.messages.removeAttribute('aria-busy');
+      moveToLatest();
+    }
   }
 }
 $('chat-form').addEventListener('submit', e => {
@@ -513,6 +561,19 @@ function addListen(reply, text) {
   reply.append(listen);
 }
 let recognition;
+function stopVoice() {
+  const session = recognition;
+  recognition = null;
+  try { session?.abort(); } catch {}
+  $('voice').setAttribute('aria-pressed','false');
+  $('voice').setAttribute('aria-label','Dictate a message');
+}
+window.addEventListener?.('pagehide', () => { stopVoice(); stopReading(); });
+document.addEventListener?.('visibilitychange', () => {
+  if (!document.hidden) return;
+  if (recognition) { stopVoice(); voiceNotice('Dictation stopped when this tab became inactive.'); }
+  stopReading();
+});
 function voiceNotice(text) { $('voice-status').textContent = text; }
 $('voice').addEventListener('click', () => {
   if (recognition) { try { recognition.stop(); } catch {} return; }
@@ -524,7 +585,7 @@ $('voice').addEventListener('click', () => {
   session.continuous = false;
   session.interimResults = false;
   session.onresult = event => {
-    if (version !== accountVersion) return;
+    if (version !== accountVersion || recognition !== session) return;
     const words = event.results[event.resultIndex]?.[0]?.transcript?.trim();
     if (!words) return;
     const draft = [dom.input.value.trim(), words].filter(Boolean).join(' ').slice(0,1200);
@@ -532,24 +593,25 @@ $('voice').addEventListener('click', () => {
     voiceNotice('Transcript added. Review it, then tap Send.');
   };
   session.onerror = event => {
-    if (version !== accountVersion) return;
+    if (version !== accountVersion || recognition !== session) return;
     voiceNotice(event.error === 'not-allowed' || event.error === 'service-not-allowed'
       ? 'Microphone access wasn’t allowed. You can type instead.'
       : 'Voice input didn’t finish. Try again or type your request.');
   };
   session.onend = () => {
+    if (recognition !== session) return;
     recognition = null;
     $('voice').setAttribute('aria-pressed','false');
     $('voice').setAttribute('aria-label','Dictate a message');
     if ($('voice-status').textContent.startsWith('Listening')) voiceNotice('No words captured. Try again or type your request.');
   };
   try {
-    session.start();
     recognition = session;
+    session.start();
     $('voice').setAttribute('aria-pressed','true');
     $('voice').setAttribute('aria-label','Stop dictation');
     voiceNotice('Listening using your browser’s speech service. Tap the mic again to stop.');
-  } catch { voiceNotice('Couldn’t start voice input. You can still type.'); }
+  } catch { stopVoice(); voiceNotice('Couldn’t start voice input. You can still type.'); }
 });
 for (const img of document.querySelectorAll('.discovery-card img')) {
   const failed = () => { img.hidden = true; };
@@ -557,60 +619,138 @@ for (const img of document.querySelectorAll('.discovery-card img')) {
   if (img.complete && !img.naturalWidth) failed();
 }
 dom.account.addEventListener('click', async () => {
+  if (leaving) return;
   if (!profile) { openAuth(); return; }
+  const version = accountVersion;
+  leaving = true;
+  dom.account.disabled = true;
   try {
     await api('auth/logout', 'POST', {});
-    recognition?.abort();
-    stopReading();
-    voiceNotice('');
-    account(null);
-    currentOrder = null;
-    queuedDraft = '';
-    dom.input.value = '';
-    dom.messages.replaceChildren();
-    bubble('genie', 'You’re signed out. Sign back in to keep ordering.');
-    $('order-card').hidden = true;
-    renderCart();
-  } catch (e) { bubble('error', e.message); }
+    if (version === accountVersion) clearAccount('You’re signed out. Sign back in to keep ordering.');
+    accountChanges?.postMessage('session-changed');
+  } catch (e) {
+    if (version !== accountVersion) return;
+    if (e.status === 401) {
+      clearAccount('Your session ended. Sign in to continue.');
+      accountChanges?.postMessage('session-changed');
+    } else bubble('error', e.message);
+  } finally { leaving = false; dom.account.disabled = false; }
 });
+function clearDemoCredentials() {
+  $('demo-credentials').hidden = true;
+  $('demo-email').textContent = '';
+  $('demo-password').textContent = '';
+  $('demo-password').hidden = false;
+  $('demo-toggle-password').textContent = 'Hide password';
+  $('demo-copy-status').textContent = '';
+}
+function randomHex(length) {
+  return Array.from(window.crypto.getRandomValues(new Uint8Array(length)), n => n.toString(16).padStart(2,'0')).join('');
+}
+$('demo-account').addEventListener('click', () => {
+  if ($('auth-submit').disabled) return;
+  try {
+    const email = 'twiggy-demo-' + randomHex(12) + '@example.test';
+    const password = 'Twiggy!' + randomHex(16);
+    setMode('signup');
+    const fields = dom.form.elements;
+    const cities = Array.from($('cities').options, option => option.value);
+    fields.email.value = email;
+    fields.password.value = password;
+    fields.city.value = cities.find(city => city.toLowerCase() === 'bengaluru') || cities[0] || 'Bengaluru';
+    fields.address.value = '1 Demo Street';
+    fields.diet.value = 'veg';
+    fields.allergens.value = '';
+    fields.budget.value = '500';
+    $('demo-email').textContent = email;
+    $('demo-password').textContent = password;
+    $('demo-credentials').hidden = false;
+    $('demo-copy-status').textContent = 'Example details are filled in. Select Create account to sign in.';
+  } catch { $('demo-copy-status').textContent = 'Couldn’t generate credentials. You can create an account manually.'; }
+});
+$('demo-copy').addEventListener('click', async () => {
+  if ($('demo-credentials').hidden) return;
+  const version = accountVersion;
+  const text = 'Email: ' + $('demo-email').textContent + '\nPassword: ' + $('demo-password').textContent;
+  try {
+    await navigator.clipboard.writeText(text);
+    if (version === accountVersion && !$('demo-credentials').hidden) $('demo-copy-status').textContent = 'Credentials copied. Keep them private.';
+  } catch {
+    if (version === accountVersion && !$('demo-credentials').hidden) $('demo-copy-status').textContent = 'Clipboard unavailable. You can select and copy the details.';
+  }
+});
+$('demo-toggle-password').addEventListener('click', () => {
+  $('demo-password').hidden = !$('demo-password').hidden;
+  $('demo-toggle-password').textContent = $('demo-password').hidden ? 'Show password' : 'Hide password';
+});
+for (const name of ['email','password']) {
+  dom.form.elements.namedItem(name).addEventListener('input', clearDemoCredentials);
+}
+function authBusy(busy) {
+  for (const id of ['auth-submit','auth-mode','close-auth','demo-account']) $(id).disabled = busy;
+  if (busy) dom.form.setAttribute('aria-busy','true');
+  else dom.form.removeAttribute('aria-busy');
+}
 $('auth-mode').addEventListener('click', () => setMode(mode === 'login' ? 'signup' : 'login'));
 $('close-auth').addEventListener('click', () => dom.auth.close());
-dom.auth.addEventListener('close', () => dom.form.elements.password.value = '');
+dom.auth.addEventListener('cancel', event => { if ($('auth-submit').disabled) event.preventDefault(); });
+dom.auth.addEventListener('close', () => {
+  dom.form.reset();
+  clearDemoCredentials();
+});
 dom.form.addEventListener('submit', async e => {
   e.preventDefault();
+  if ($('auth-submit').disabled) return;
   dom.error.textContent = '';
   const data = Object.fromEntries(new FormData(dom.form));
   if (mode === 'signup') {
     data.allergens = data.allergens.split(',').map(x => x.trim()).filter(Boolean);
     data.budget = Number(data.budget);
   }
-  $('auth-submit').disabled = true;
+  authBusy(true);
+  clearDemoCredentials();
   try {
     let result = await api('auth/' + mode, 'POST', data);
     if (!result.profile) result = await api('session');
     if (!result.profile) throw new Error('Your session wasn’t restored. Try signing in.');
+    stopVoice();
+    stopReading();
+    voiceNotice('');
     account(result.profile);
+    accountChanges?.postMessage('session-changed');
     if (result.cart) renderCart(result.cart, result.preview);
     dom.auth.close();
     if (queuedDraft) { dom.input.value = queuedDraft; queuedDraft = ''; }
     dom.input.focus();
   } catch (e) { dom.error.textContent = e.message; }
-  finally { $('auth-submit').disabled = false; }
+  finally { authBusy(false); }
 });
 $('refresh-order').addEventListener('click', async () => {
   if (!currentOrder) return;
-  const version = accountVersion;
+  const version = accountVersion, id = currentOrder;
   try {
-    const result = await api('orders/' + encodeURIComponent(currentOrder));
-    if (accountVersion === version) renderOrder(result.order);
-  } catch (e) { if (accountVersion === version) $('order-state').textContent = e.message; }
+    const result = await api('orders/' + encodeURIComponent(id));
+    if (accountVersion === version && id === currentOrder) renderOrder(result.order);
+  } catch (e) { if (accountVersion === version && id === currentOrder) $('order-state').textContent = e.message; }
 });
-api('session').then(r => {
-  if (r.profile && !profile && accountVersion === 0) {
-    account(r.profile);
-    if (r.cart) renderCart(r.cart, r.preview);
-  }
-}).catch(() => {});
+function bootstrapAccount() {
+  const version = accountVersion;
+  api('session').then(r => {
+    if (r.profile && !profile && accountVersion === version) {
+      account(r.profile);
+      if (r.cart) renderCart(r.cart, r.preview);
+    }
+  }).catch(() => {});
+}
+window.addEventListener?.('pagehide', event => {
+  if (event.persisted && profile) clearAccount('Your previous chat was cleared. Continue with this browser session.');
+});
+window.addEventListener?.('pageshow', event => {
+  if (!event.persisted) return;
+  if (profile) clearAccount('Your previous chat was cleared. Continue with this browser session.');
+  bootstrapAccount();
+});
+bootstrapAccount();
 api('catalog/cities').then(r => {
   for (const option of (r.cities || [])) {
     const name = typeof option === 'string' ? option : option?.name;

@@ -211,7 +211,8 @@ function menuMatches(restaurant, state, policy, filters) {
     const validQuantity = (retainedQuantities.get(d.id) ?? 0) + filters.quantity <= 50;
     const basketTotal = retainedAllowed && validQuantity ? quoteBasket(existingSubtotalP + subtotalP, travel.distance_km).total : null;
     if (filters.basketAware && basketTotal === null) continue;
-    if (paise(filters.basketAware ? basketTotal : quote.total) > paise(policy.budget)) continue;
+    // Price is already an exact two-decimal quote. Never round an input cap upward.
+    if ((filters.basketAware ? basketTotal : quote.total) > policy.budget) continue;
     const dish = publicDish(d, restaurant, state.profile, travel);
     if (dish.eta_minutes > (policy.maxEta ?? Infinity)) continue;
     selected.push({ dish:{ ...dish, ...quote, quantity:filters.quantity, estimated_cart_total:basketTotal,
@@ -293,7 +294,7 @@ function enforceCart(state, policy) {
     assertDish(d,r,state,policy);
   }
   const cart = cartSnapshot(state);
-  if (paise(cart.total) > paise(policy.budget)) {
+  if (cart.total > policy.budget) {
     const reconfirm = cart.total > HIGH_VALUE ? ' Orders above ₹2,000 also require an extra confirmation.' : '';
     fail('BUDGET_EXCEEDED', `The payable total ₹${cart.total} with simulated fees exceeds your ₹${policy.budget} budget.${reconfirm}`);
   }

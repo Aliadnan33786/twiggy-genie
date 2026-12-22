@@ -72,5 +72,5 @@ try{
 }finally{
   await Promise.allSettled(clients.map(c=>c.close()));
   server.closeAllConnections();
-  await new Promise(r=>server.close(r));
+  await new Promise(r=>{server.close(r)});
 }

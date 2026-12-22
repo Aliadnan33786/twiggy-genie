@@ -59,11 +59,40 @@ const explicitDiet = (s) => {
 };
 const exclusionBefore = /\b(?:no(?! (?:more|higher) than\b)|without|bina|avoid|allergic to|allergy to|allergens?\s*[:=]|not containing|free of|exclude|hatake|hata ke)\s+(.+)/i;
 const exclusionAfter = /(.+?)\s+(?:(?:(?:se|ki)\s+)?allerg(?:y|ic)\s+hai|(?:se|ki)\s+(?:allerg(?:y|ic)|problem|dikkat)|(?:bilkul\s+)?(?:mat|nah(?:in|i|ii|ee))\b|nahi dalna\b|free\b|ke bina\b|chhod ke\b|skip kar)/i;
-const allergyStatement = /\b(?:allergic to|allergy to|allerg(?:y|ic)\s+hai|(?:se|ki)\s+allerg(?:y|ic))\b/i;
+const allergyStatement = /\b(?:allergic to|allergy to|allerg(?:y|ic)\s+hai|(?:se|ki)\s+allerg(?:y|ic)|allerg(?:ens?|ies)\s*[:=]|have (?:food )?allergies)\b/i;
+const knownAllergenWords = [
+  ...Object.values(allergens),
+  /\bnuts?\b/i,
+];
+function declaredAllergyClauses(s) {
+  const clauses = [];
+  const before = /\b(?:allergic to|allergy to|(?:my only allergies are|my allergies are)|allerg(?:ens?|ies)\s*[:=])\s*([^.;!?]+)/gi;
+  const after = /(?:^|[,.;!?])\s*(?:i have (?:an? )?|mujhe |mere ko )?([^,.;!?]+?)\s+(?:(?:se|ki)\s+)?allerg(?:y|ic)(?:\s+hai)?(?=\s*(?:[,.;!?]|$|(?:please|pls|kuch|order|get me|show|find|dikhao)\b))/gi;
+  const nextRequest = /(?:[,]\s*|\s+(?:and|aur|please)\s+|\s+)(?:(?:and|aur)\s+)?(?:order|get me|show|find|add|keep|make|please|kuch|dikhao|(?:my )?budget|under|within|no more than)\b/i;
+  for (const re of [before, after]) {
+    for (const [, body] of s.matchAll(re)) {
+      const ingredients = body.split(nextRequest,1)[0]?.trim();
+      if (ingredients) clauses.push(ingredients);
+    }
+  }
+  return clauses;
+}
 function excludedIngredientText(s) {
-  return s.split(/[,.;!?]/).flatMap((segment) => [
+  return [...s.split(/[,.;!?]/).flatMap((segment) => [
     segment.match(exclusionBefore)?.[1], segment.match(exclusionAfter)?.[1],
-  ]).filter(Boolean).join(' ');
+  ]), ...declaredAllergyClauses(s)].filter(Boolean).join(' ');
+}
+function hasUnverifiedAllergy(s) {
+  const claims = declaredAllergyClauses(s);
+  if (!claims.length) return allergyStatement.test(s);
+  return claims.some((claim) => {
+    let remainder = claim;
+    for (const term of knownAllergenWords) remainder = remainder.replace(new RegExp(term.source,'gi'),' ');
+    remainder = remainder
+      .replace(/\b(?:i|me|am|mujhe|mere|ko|se|ki|a|an|the|and|aur|or|also|as well as|including|both|please|only|just|strictly|severe|mild|strong|serious|some|any)\b/gi,' ')
+      .replace(/[^\p{L}\p{N}]/gu,'');
+    return remainder.length > 0 || !knownAllergenWords.some(term=>term.test(claim));
+  });
 }
 function extraAllergens(s) {
   const out = [];
@@ -408,7 +437,9 @@ export async function chat({ token, profile = {}, message, baseUrl, mcpTransport
   const s = normalize(text);
   const hinglish = looksHinglish.test(s);
   const ask = (reply = 'What sounds good: a cuisine, a dish, or a total budget including fees?') => out('clarify', reply);
+  const unverifiedReply = 'I can’t verify an ingredient or allergy you mentioned in the catalogue, so I won’t change your cart or check out. If I misunderstood, restate your complete allergy list as “Allergens: …”.';
   const preview = async (intro = '') => {
+    if (state.unverifiedAllergy) return out('refuse',unverifiedReply);
     if (!cart.items?.length) return out('refuse', 'Your cart is empty. Tell me what you’d like to order first.');
     const restrictions = state.constraints ?? {};
     const p = await tool('preview_order', compact({
@@ -477,6 +508,7 @@ export async function chat({ token, profile = {}, message, baseUrl, mcpTransport
     await client.connect(transport);
     cart = patchResult(await tool('view_cart'), cart);
     if (yes.test(s)) {
+      if (state.unverifiedAllergy) return out('refuse',unverifiedReply);
       if (!state.pending?.id) return ask('There’s no active order preview. Would you like me to preview your cart?');
       const pending = state.pending;
       if (pending.expires && Number.isFinite(Date.parse(pending.expires)) && Date.parse(pending.expires) <= Date.now()) {
@@ -510,18 +542,32 @@ export async function chat({ token, profile = {}, message, baseUrl, mcpTransport
     if (/\b(?:calories?|kcal|macros?|protein grams|[0-9]+\s*g\s+protein)\b/.test(s)) {
       return out('refuse', 'The catalogue doesn’t list nutrition values, so I can’t verify calories or protein. Would a dish, cuisine, or price filter help?');
     }
+    const local = parse(s);
     const exclusions = excludedIngredientText(s);
     const arbitraryIngredient = /\b(?:sesame|til|till|mustard|sarson|celery|lupin|sulphites?|sulfites?|coconut|nariyal|eggplant|baingan|mushrooms?|tomato|tamatar|hing)\b/i.test(exclusions);
     const onionGarlic = /\b(?:onions?|p[yi]a+z|pyaaz|garlic|l[ae]h?sun|lasun)\b/i.test(exclusions);
-    if (arbitraryIngredient || onionGarlic && explicitDiet(s) !== 'jain' && profile.diet !== 'jain') {
-      return out('refuse', 'I can’t verify that ingredient restriction from Twiggy’s catalogue, so I won’t add a dish.');
+    const mentionedAllergens = extraAllergens(s);
+    const unresolved = arbitraryIngredient || onionGarlic && explicitDiet(s) !== 'jain' && profile.diet !== 'jain'
+      && state.constraints?.diet !== 'jain' || hasUnverifiedAllergy(s);
+    const recognizedListCorrection = /^(?:allergens?|allergies)\s*[:=]\s*[^.!?;]+[.!]?$/i.test(s) && mentionedAllergens.length > 0;
+    if (unresolved || state.unverifiedAllergy && recognizedListCorrection) {
+      // Keep recognized restrictions from the same message even if an
+      // unverified allergy makes the entire order request unsafe to process.
+      scopedPlan(local,local,profile,state);
+      state.constraints = {
+        ...state.constraints,
+        extra_allergens:canonAllergens([...(state.constraints?.extra_allergens ?? []),...mentionedAllergens]),
+      };
+      delete state.options;
+      if (unresolved) {
+        state.unverifiedAllergy = true;
+        return out('refuse',unverifiedReply);
+      }
+      delete state.unverifiedAllergy;
+      return ask('I’ll keep those catalogue allergen restrictions. What would you like me to check next?');
     }
-    if (allergyStatement.test(s) && !extraAllergens(s).length) {
-      return out('refuse', 'I can’t verify that allergen from Twiggy’s catalogue, so I won’t add a dish.');
-    }
-    const local = parse(s);
     if (local.max_price != null && local.max_price < 1) {
-      state.constraints = { ...state.constraints, max_price: local.max_price };
+      state.constraints = { ...state.constraints, max_price: maxIn(state.constraints?.max_price,local.max_price) };
       return out('refuse', `I can’t find an order within ${rupees(local.max_price)} total, including fees. I left your cart unchanged.`);
     }
     let plan = { ...local };
@@ -549,6 +595,9 @@ export async function chat({ token, profile = {}, message, baseUrl, mcpTransport
     }
     if (filters.max_price != null && filters.max_price < 1 && ['order', 'search', 'preview', 'quantity', 'swap', 'repeat', 'usual'].includes(plan.intent)) {
       return out('refuse', `Nothing fits your ${rupees(filters.max_price)} total budget, including fees. I left your cart unchanged.`);
+    }
+    if (state.unverifiedAllergy && ['order','search','preview','quantity','swap','repeat','usual'].includes(plan.intent)) {
+      return out('refuse',unverifiedReply);
     }
     const financialArgs = compact({ budget: filters.max_price, max_eta: filters.max_eta, diet: filters.diet, exclude_allergens: filters.allergens });
     if (['repeat','usual','history','usual_history','recent_history'].includes(plan.intent)) {

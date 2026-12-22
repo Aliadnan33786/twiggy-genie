@@ -111,7 +111,7 @@ try{
 } finally{
   await Promise.allSettled(clients.map(c=>c.close()));
   server.closeAllConnections();
-  await new Promise(r=>server.close(r));
+  await new Promise(r=>{server.close(r)});
 }
 const results={mode:'local deterministic Genie + HTTP MCP SDK; independent oracle from seeded catalogue',passed:rows.filter(r=>r.pass).length,failed:rows.filter(r=>!r.pass).length,tests:rows};
 const output=JSON.stringify(results,null,2)+'\n';

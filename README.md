@@ -255,3 +255,15 @@ with idempotent retry and rejection of a conflicting duplicate. Provider mode
 in that live run was deterministic, not an external LLM. Speech playback
 controls were checked with browser test doubles; actual microphone recognition
 and audible output depend on the device and were not established.
+
+## Easy demo login
+
+On the web app select **Sign in → Try a fresh demo account**. The form fills
+a unique fictional email, random password, fictional Bengaluru address,
+vegetarian diet and default ₹500 budget. Use Show/Copy credentials before
+creating the account if you want to sign in again later. You can change the
+preferences before submitting. Each judge receives an isolated account;
+no shared demo login or public static password is used.
+
+See [SECURITY.md](SECURITY.md) for the scoped security review, open-source
+tool results and reproduction commands.

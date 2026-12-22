@@ -5,7 +5,7 @@ const root=mkdtempSync('/tmp/twiggy-ui-'); const p=Number(process.env.SMOKE_PORT
 const server=spawn(process.execPath,['server.js'],{stdio:'ignore',env:{...process.env,DATABASE_URL:'',VERCEL:'',VERCEL_URL:'',LLM_API_KEY:'',GROQ_API_KEY:'',OPENAI_API_KEY:'',LLM_MODEL:'',NODE_ENV:'development',PUBLIC_BASE_URL:url,TWIGGY_DB_PATH:root+'/db.sqlite',PORT:String(p)}});
 let browser;
 try {
- for(let i=0;i<60;i++){try{if((await fetch(url+'/api/catalog/cities')).ok)break}catch{};await new Promise(r=>setTimeout(r,100))}
+ for(let i=0;i<60;i++){try{if((await fetch(url+'/api/catalog/cities')).ok)break}catch{};await new Promise(r=>{setTimeout(r,100)})}
  browser=await chromium.launch({headless:true,args:['--no-sandbox', '--disable-dev-shm-usage'], ...(process.env.CHROMIUM_EXECUTABLE?{executablePath:process.env.CHROMIUM_EXECUTABLE}:{})});
  const page = await browser.newPage({ viewport:{width:1366,height:900}});
  page.setDefaultTimeout(9000);
@@ -48,4 +48,4 @@ try {
  assert.match(await page.locator('#support').innerText(),/No merchant is contacted and no refund is issued/);
  assert.deepEqual(errors,[]);
  console.log(JSON.stringify({desktop,mobile,categoryDraft:true,signUp:true,realRecommendation:true,reviewCheckout:true,declineAndReapprove:true,tracking:true,reorderDraftAndPreview:true,simulatedSupport:true,browserErrors:errors}));
-} finally {await browser?.close();server.kill(); await new Promise(r=>setTimeout(r,200));try{rmSync(root,{recursive:true,force:true})}catch{}}
+} finally {await browser?.close();server.kill(); await new Promise(r=>{setTimeout(r,200)});try{rmSync(root,{recursive:true,force:true})}catch{}}

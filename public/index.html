@@ -105,6 +105,13 @@
   <form id="auth-form">
     <div class="dialog-head"><div><p class="eyebrow">TWIGGY GENIE</p><h2 id="auth-title">Sign in</h2></div><button type="button" id="close-auth" class="button ghost" aria-label="Close sign-in form">Close</button></div>
     <p class="auth-intro">Save your city and food preferences for this demo.</p>
+    <button class="button ghost demo-account-button" id="demo-account" type="button">Try a fresh demo account</button>
+    <div class="demo-credentials" id="demo-credentials" hidden>
+      <p>Copy these before creating the account if you want to sign back in. No real email is sent.</p>
+      <dl><dt>Demo email</dt><dd id="demo-email"></dd><dt>Demo password</dt><dd id="demo-password"></dd></dl>
+      <div class="demo-credentials-actions"><button class="button ghost" type="button" id="demo-copy">Copy credentials</button><button class="button ghost" type="button" id="demo-toggle-password">Hide password</button></div>
+    </div>
+    <p class="demo-copy-status" id="demo-copy-status" role="status"></p>
     <label>Email <input type="email" name="email" required autocomplete="email"></label>
     <label>Password <input type="password" name="password" required autocomplete="current-password"></label>
     <fieldset id="signup-fields" hidden disabled><legend>Delivery preferences</legend>

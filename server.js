@@ -1,51 +1,69 @@
 import express from 'express';
-import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {z} from 'zod';
 import {McpServer} from '@modelcontextprotocol/sdk/server/mcp.js';
 import {StreamableHTTPServerTransport} from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import {InMemoryTransport} from '@modelcontextprotocol/sdk/inMemory.js';
-import {authenticate,createUser,login,revokeToken,cities,withChat} from './src/store.js';
+import {authenticate,createUser,login,revokeToken,cities,withChat,SESSION_MS,StoreError,takeRateBucket} from './src/store.js';
 import {execute,CommerceError} from './src/commerce.js';
 import {chat} from './src/genie.js';
 import {inputSchema,outputSchema,parseRestaurantQuery} from './src/mcp-schemas.js';
 import {createOrderSupport,getOrderSupport,SupportError} from './src/support.js';
+import {applySecurityHeaders,cookieToken,originPermitted,rateKey,requestIp,requestToken,
+  secureDeployment,sessionCookie,withinJsonLimits} from './src/security.js';
 
 const app=express();
 app.disable('x-powered-by');
-app.use(express.json({limit:'48kb'}));
-app.use((req,res,next)=>{res.set('X-Content-Type-Options','nosniff');res.set('Referrer-Policy','same-origin');next();});
-const sessionCookie='twiggy_session';
-const profile=z.object({diet:z.enum(['veg','jain','eggetarian','nonveg']),allergens:z.array(z.string().trim().min(1).max(50)).max(30),city:z.string().trim().min(1).max(40),budget:z.number().positive().max(100000),address:z.string().trim().max(300).optional(),lat:z.number().min(-90).max(90).optional(),lng:z.number().min(-180).max(180).optional()});
+const profile=z.object({diet:z.enum(['veg','jain','eggetarian','nonveg']),allergens:z.array(z.string().trim().min(1).max(50)).max(25),city:z.string().trim().min(1).max(40),budget:z.number().min(1).max(100000),address:z.string().trim().max(300).optional(),lat:z.number().min(-90).max(90).optional(),lng:z.number().min(-180).max(180).optional()});
 const credentials=z.object({email:z.string().trim().email().max(254),password:z.string().min(8).max(100)});
 const jsonError=(res,status,message)=>res.status(status).json({error:message});
-const cookies={httpOnly:true,secure:!!process.env.VERCEL,sameSite:'strict',path:'/',maxAge:7*86400000};
-function getToken(req,bearerOnly=false){
-  const a=req.get('authorization');
-  if(a) return /^Bearer ([A-Za-z0-9_.-]+)$/i.exec(a)?.[1] || '';
-  if(bearerOnly)return '';
-  return new RegExp('(?:^|; *)'+sessionCookie+'=([A-Za-z0-9_.-]+)').exec(req.get('cookie')||'')?.[1]||'';
+const cookieOptions={httpOnly:true,secure:secureDeployment(),sameSite:'strict',path:'/'};
+const writes = new Set(['POST','PUT','PATCH','DELETE']);
+app.use(applySecurityHeaders);
+app.use(['/api','/mcp'],(_,res,next)=>{res.set('Cache-Control','no-store');next();});
+app.use('/api',(req,res,next)=>{
+  if(writes.has(req.method)&&!originPermitted(req))return jsonError(res,403,'Origin not allowed.');
+  next();
+});
+app.use('/mcp',(req,res,next)=>{
+  if(!originPermitted(req,{mcp:true}))return jsonError(res,403,'Origin not allowed.');
+  next();
+});
+const parseWrite=express.json({limit:'48kb',strict:true,inflate:false});
+app.use((req,res,next)=>{
+  const path=req.path.toLowerCase().replace(/\/$/,'');
+  if(!writes.has(req.method)||!(path.startsWith('/api/')||path==='/api'||path==='/mcp'))return next();
+  if(path==='/api/auth/logout'&&!req.get('transfer-encoding')&&!(Number(req.get('content-length'))>0))return next();
+  if(!req.is('application/json'))return jsonError(res,415,'Send an application/json request body.');
+  return parseWrite(req,res,error=>{
+    if(error)return next(error);
+    if(!withinJsonLimits(req.body))return jsonError(res,400,'Request JSON is too complex.');
+    next();
+  });
+});
+async function issueCookie(req,res,token){
+  const prior=cookieToken(req);
+  if(prior&&prior!==token)await revokeToken(prior);
+  res.cookie(sessionCookie,token,{...cookieOptions,maxAge:SESSION_MS});
 }
 async function user(req,res,bearerOnly=false){
-  const token=getToken(req,bearerOnly);
+  const token=requestToken(req,bearerOnly);
   const session=token&&await authenticate(token);
   if(!session){ if(bearerOnly)res.set('WWW-Authenticate','Bearer');jsonError(res,401,'Sign in or provide a valid bearer token.');return null; }
   return {...session,token};
 }
-const windows=new Map();
+async function permitRate(res,bucket,identity,max){
+  const now=Date.now(), start=Math.floor(now/60_000)*60_000, end=start+60_000;
+  if(await takeRateBucket(rateKey(bucket,identity,start),end,max))return true;
+  res.set('Retry-After',String(Math.max(1,Math.ceil((end-now)/1000))));
+  jsonError(res,429,'Try again in a minute.');
+  return false;
+}
 function limit(bucket,max){
-  return (req,res,next)=>{
-    const now=Date.now(); if(windows.size>5000)for(const [k,v] of windows)if(v.end<=now)windows.delete(k);
-    if(windows.size>10000)windows.clear();
-    const ip=process.env.VERCEL ? (req.get('x-real-ip')||req.socket.remoteAddress) : req.socket.remoteAddress;
-    const hash=createHash('sha256').update(String(ip)).digest('hex');
-    const key=bucket+hash;
-    let v=windows.get(key);if(!v||v.end<=now){v={n:0,end:now+60000};windows.set(key,v);}
-    if(++v.n>max){res.set('Retry-After',String(Math.ceil((v.end-now)/1000)));return jsonError(res,429,'Try again in a minute.');}
-    next();
+  return async(req,res,next)=>{
+    if(await permitRate(res,bucket,requestIp(req),max))next();
   };
 }
-app.use(['/api','/mcp'],(_,res,next)=>{res.set('Cache-Control','no-store');next();});
 app.post('/api/eval/token',limit('eval',120),async(req,res)=>{
   const p=profile.parse(req.body);
   const {token}=await createUser(p);
@@ -57,17 +75,18 @@ app.post('/api/auth/signup',limit('signup',12),async(req,res)=>{
   const p=profile.extend({address:z.string().trim().min(4).max(300)}).parse(req.body);
   const c=credentials.parse(req.body);
   const x=await createUser(p,c);
-  if(x.token)res.cookie(sessionCookie,x.token,cookies);
+  await issueCookie(req,res,x.token);
   res.status(201).json({profile:x.profile});
 });
 app.post('/api/auth/login',limit('login',20),async(req,res)=>{
   const {email,password}=credentials.parse(req.body);
-  const x=await login(email,password);if(!x)return jsonError(res,401,'Email or password is incorrect.');
-  res.cookie(sessionCookie,x.token,cookies).json({profile:x.profile});
+  const x=await login(email,password);
+  await issueCookie(req,res,x.token);
+  res.json({profile:x.profile});
 });
 app.post('/api/auth/logout',async(req,res)=>{
-  const token=getToken(req);if(token)await revokeToken(token);
-  res.clearCookie(sessionCookie,{path:'/',sameSite:'strict',secure:cookies.secure,httpOnly:true}).json({ok:true});
+  const token=requestToken(req);if(token)await revokeToken(token);
+  res.clearCookie(sessionCookie,cookieOptions).json({ok:true});
 });
 app.get('/api/session',async(req,res)=>{const x=await user(req,res);if(!x)return;const cart=await execute(x.id,'view_cart');res.json({profile:x.profile,cart});});
 
@@ -99,10 +118,9 @@ function createMcpServerForUser(userId){
   }
   return server;
 }
-app.post('/mcp',async(req,res)=>{
+app.post('/mcp',limit('mcp-ip',600),async(req,res)=>{
   const x=await user(req,res,true);if(!x)return;
-  const origin=req.get('origin');
-  if(origin){const allowed=new Set([process.env.PUBLIC_BASE_URL,process.env.VERCEL_URL&&'https://'+process.env.VERCEL_URL,'http://localhost:6274','http://127.0.0.1:6274'].filter(Boolean));if(!allowed.has(origin))return jsonError(res,403,'Origin not allowed.');}
+  if(!await permitRate(res,'mcp-user',x.id,180))return;
   const server=createMcpServerForUser(x.id);
   const transport=new StreamableHTTPServerTransport({sessionIdGenerator:undefined,enableJsonResponse:true});
   res.on('close',()=>{void server.close().catch(()=>{});});
@@ -137,7 +155,8 @@ app.post('/api/orders/:id/support',limit('support',30),async(req,res)=>{
 });
 app.post('/api/chat',async(req,res)=>{
   const x=await user(req,res);if(!x)return;
-  const {message}=z.object({message:z.string().trim().min(1).max(1500)}).parse(req.body);
+  const {message}=z.object({message:z.string().trim().min(1).max(1500)}).strict().parse(req.body);
+  if(!await permitRate(res,'chat-user',x.id,24))return;
   const baseUrl=process.env.PUBLIC_BASE_URL||(process.env.VERCEL_URL?'https://'+process.env.VERCEL_URL:'http://127.0.0.1:'+(process.env.PORT||3000));
   const streaming=String(req.get('accept')).includes('text/event-stream');
   function event(name,value){if(!res.writableEnded)res.write('event: '+name+'\ndata: '+JSON.stringify(value)+'\n\n');}
@@ -158,16 +177,24 @@ app.get('/',(_req,res)=>res.sendFile(fileURLToPath(new URL('./public/index.html'
 app.use(express.static(fileURLToPath(new URL('./public',import.meta.url)),{index:'index.html'}));
 app.use((req,res)=>jsonError(res,404,'Not found.'));
 function publicError(e){
-  if(e instanceof CommerceError)return e.message;
+  if(e instanceof CommerceError||e instanceof StoreError||e instanceof SupportError)return e.message;
   if(e instanceof z.ZodError)return 'Invalid request: '+e.issues.map(i=>i.path.join('.')||'input').join(', ');
-  if(typeof e?.message==='string'&&!e.code&&/^[^\n\r]{2,180}$/.test(e.message)&&!/fetch|password authentication|connect|postgres|sqlite|http|database|timeout|token.*secret/i.test(e.message))return e.message;
-  console.error('Request failed',e?.code||e?.name||'Error');
+  if(e?.type==='entity.parse.failed')return 'Invalid JSON request.';
+  if(e?.type==='entity.too.large')return 'Request body is too large.';
+  if([415,400].includes(e?.status)&&typeof e?.type==='string')return e.status===415?'Unsupported request body.':'Invalid request body.';
+  const tag=e?.code||e?.name;
+  console.error('Request failed',typeof tag==='string'&&/^[A-Z0-9_]{1,64}$/i.test(tag)?tag:'Error');
   return 'Request could not be completed.';
 }
 app.use((e,req,res,next)=>{
   if(res.headersSent)return next(e);
-  const message=publicError(e);
-  return jsonError(res,e instanceof z.ZodError||e?.status===400?400:/already exists|already registered|duplicate email/i.test(message)?409:message==='Request could not be completed.'?500:400,message);
+  let status=500;
+  if(e instanceof StoreError||e instanceof SupportError)status=e.status;
+  else if(e instanceof CommerceError)status=e.code?.endsWith('_NOT_FOUND')?404:400;
+  else if(e instanceof z.ZodError)status=400;
+  else if(e?.type==='entity.too.large')status=413;
+  else if([400,415].includes(e?.status)&&typeof e?.type==='string')status=e.status;
+  return jsonError(res,status,publicError(e));
 });
 if(!process.env.VERCEL&&process.argv[1]===fileURLToPath(import.meta.url)){
  const port=Number(process.env.PORT||3000); app.listen(port,()=>console.log('Twiggy Genie on http://localhost:'+port));

@@ -9,8 +9,13 @@ export const cityCoordinates = Object.freeze({
   Bengaluru: [12.9716, 77.5946], Mumbai: [19.076, 72.8777], Delhi: [28.6139, 77.209],
   Hyderabad: [17.385, 78.4867], Pune: [18.5204, 73.8567], Chennai: [13.0827, 80.2707]
 });
-const SESSION_MS = 30 * 24 * 60 * 60 * 1000;
+export const SESSION_MS = 7 * 24 * 60 * 60 * 1000;
 const EVAL_SESSION_MS = 24 * 60 * 60 * 1000;
+export class StoreError extends Error {
+  constructor(status,message) { super(message); this.name='StoreError'; this.status=status; }
+}
+const invalidInput = message => new StoreError(400,message);
+const invalidCredentials = () => new StoreError(401,'Invalid email or password.');
 const dietAliases = new Map([
   ['veg','veg'],['vegetarian','veg'],['jain','jain'],['egg','eggetarian'],['eggetarian','eggetarian'],
   ['ovo_vegetarian','eggetarian'],['non_veg','nonveg'],['nonveg','nonveg'],['nonvegetarian','nonveg'],
@@ -32,7 +37,7 @@ export function normalizeAllergen(value) {
 }
 export function normalizeAllergens(value) {
   if (!Array.isArray(value) || value.length > 25 || value.some(x => typeof x !== 'string' || x.length > 80 || !normalizeAllergen(x))) {
-    throw new Error('Allergens must be a list of names.');
+    throw invalidInput('Allergens must be a list of names.');
   }
   // "Nuts" is ambiguous: exclude peanuts as well as tree nuts.
   return [...new Set(value.flatMap(x => ['nut','nuts'].includes(normalizeKey(x)) ? ['peanut','tree_nut'] : [normalizeAllergen(x)]))];
@@ -42,23 +47,23 @@ export function normalizeCity(value) {
   return key === 'bangalore' ? 'Bengaluru' : cities.find(city => normalizeKey(city) === key);
 }
 export function normalizeProfile(profile = {}) {
-  if (!profile || typeof profile !== 'object' || Array.isArray(profile)) throw new Error('Profile must be an object.');
+  if (!profile || typeof profile !== 'object' || Array.isArray(profile)) throw invalidInput('Profile must be an object.');
   const city = normalizeCity(profile.city);
-  if (!city) throw new Error('Please choose a supported city.');
+  if (!city) throw invalidInput('Please choose a supported city.');
   const diet = normalizeDiet(profile.diet ?? 'veg');
-  if (!diet) throw new Error('Invalid diet.');
+  if (!diet) throw invalidInput('Invalid diet.');
   const allergens = normalizeAllergens(profile.allergens ?? []);
   const budget = profile.budget ?? 500;
   if (typeof budget !== 'number' || !Number.isFinite(budget) || budget < 1 || budget > 100_000) {
-    throw new Error('Budget must be between ₹1 and ₹100,000.');
+    throw invalidInput('Budget must be between ₹1 and ₹100,000.');
   }
   const address = typeof profile.address === 'string' ? profile.address.trim() : (profile.address?.label ?? '');
-  if (typeof address !== 'string' || address.length > 500) throw new Error('Invalid delivery address.');
+  if (typeof address !== 'string' || address.length > 500) throw invalidInput('Invalid delivery address.');
   const lat = profile.lat ?? profile.latitude ?? profile.address?.lat;
   const lng = profile.lng ?? profile.longitude ?? profile.address?.lng;
   if ((lat != null || lng != null) && !(typeof lat === 'number' && typeof lng === 'number' &&
-     Math.abs(lat) <= 90 && Math.abs(lng) <= 180)) throw new Error('Invalid address coordinates.');
-  return { city, diet, allergens, budget: Math.round(budget * 100) / 100, address,
+     Math.abs(lat) <= 90 && Math.abs(lng) <= 180)) throw invalidInput('Invalid address coordinates.');
+  return { city, diet, allergens, budget, address,
     ...(lat != null ? { lat, lng } : {}) };
 }
 export const tokenHash = value => createHash('sha256').update(value).digest('hex');
@@ -70,7 +75,7 @@ function makeState(profile) {
 function normalizeEmail(email) {
   return typeof email === 'string' ? email.trim().toLowerCase() : '';
 }
-const duplicateEmail = () => new Error('An account with this email already exists.');
+const duplicateEmail = () => new StoreError(409,'Could not create the account. If you have an account, sign in.');
 
 let databasePromise;
 async function database() {
@@ -99,8 +104,12 @@ async function openDatabase() {
           token_hash text PRIMARY KEY, user_id uuid NOT NULL REFERENCES twiggy_users ON DELETE CASCADE,
           expires_at bigint NOT NULL)`;
         await tx`CREATE INDEX IF NOT EXISTS twiggy_sessions_user_id ON twiggy_sessions(user_id)`;
+        await tx`CREATE INDEX IF NOT EXISTS twiggy_sessions_expires_at ON twiggy_sessions(expires_at)`;
         await tx`CREATE TABLE IF NOT EXISTS twiggy_chats (
           user_id uuid PRIMARY KEY REFERENCES twiggy_users ON DELETE CASCADE, state jsonb NOT NULL)`;
+        await tx`CREATE TABLE IF NOT EXISTS twiggy_rate_buckets (
+          bucket_key text PRIMARY KEY, expires_at bigint NOT NULL, used integer NOT NULL)`;
+        await tx`CREATE INDEX IF NOT EXISTS twiggy_rate_buckets_expires_at ON twiggy_rate_buckets(expires_at)`;
       });
     } catch (error) {
       await Promise.allSettled([sql.end({ timeout: 0 }), chatSql.end({ timeout: 0 })]);
@@ -113,13 +122,23 @@ async function openDatabase() {
           await tx`INSERT INTO twiggy_sessions(token_hash,user_id,expires_at) VALUES (${token},${id},${expires})`;
         });
       },
-      async findEmail(email) { return (await sql`SELECT id,password_hash,state FROM twiggy_users WHERE email=${email}`)[0]; },
+      async findEmail(email) { return (await sql`SELECT id,password_hash,state->'profile' AS profile FROM twiggy_users WHERE email=${email}`)[0]; },
       async addSession(id, token, expires) {
         await sql`INSERT INTO twiggy_sessions(token_hash,user_id,expires_at) VALUES (${token},${id},${expires})`;
       },
       async lookup(token) {
-        return (await sql`SELECT u.id,u.state FROM twiggy_sessions s JOIN twiggy_users u ON u.id=s.user_id
+        return (await sql`SELECT u.id,u.state->'profile' AS profile FROM twiggy_sessions s JOIN twiggy_users u ON u.id=s.user_id
           WHERE s.token_hash=${token} AND s.expires_at>${Date.now()}`)[0];
+      },
+      async takeRate(key,expires,max) {
+        const result = await sql`INSERT INTO twiggy_rate_buckets(bucket_key,expires_at,used) VALUES (${key},${expires},1)
+          ON CONFLICT (bucket_key) DO UPDATE SET used=twiggy_rate_buckets.used+1
+          WHERE twiggy_rate_buckets.used<${max} RETURNING used`;
+        return result.length===1;
+      },
+      async pruneExpired(cutoff) {
+        await sql`DELETE FROM twiggy_rate_buckets WHERE expires_at<${cutoff}`;
+        await sql`DELETE FROM twiggy_sessions WHERE expires_at<${cutoff}`;
       },
       async withChat(id, fn) {
         // Commit the FK insert before calling back into authenticated MCP.
@@ -159,7 +178,10 @@ async function openDatabase() {
     CREATE TABLE IF NOT EXISTS twiggy_sessions (
       token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES twiggy_users ON DELETE CASCADE, expires_at INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS twiggy_sessions_user_id ON twiggy_sessions(user_id);
+    CREATE INDEX IF NOT EXISTS twiggy_sessions_expires_at ON twiggy_sessions(expires_at);
     CREATE TABLE IF NOT EXISTS twiggy_chats (user_id TEXT PRIMARY KEY REFERENCES twiggy_users ON DELETE CASCADE, state TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS twiggy_rate_buckets (bucket_key TEXT PRIMARY KEY, expires_at INTEGER NOT NULL, used INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS twiggy_rate_buckets_expires_at ON twiggy_rate_buckets(expires_at);
   `);
   let pending = Promise.resolve();
   const chatPending = new Map();
@@ -170,7 +192,7 @@ async function openDatabase() {
   }
   const get = (query, ...args) => db.prepare(query).get(...args);
   const run = (query, ...args) => db.prepare(query).run(...args);
-  const decode = row => row ? { ...row, state: JSON.parse(row.state) } : undefined;
+  const decodeProfile = row => row ? { ...row, profile: JSON.parse(row.profile) } : undefined;
   async function transaction(fn) {
     db.exec('BEGIN IMMEDIATE');
     try {
@@ -189,13 +211,26 @@ async function openDatabase() {
         run('INSERT INTO twiggy_sessions(token_hash,user_id,expires_at) VALUES (?,?,?)', token, id, expires);
       }));
     },
-    findEmail(email) { return serialized(() => decode(get('SELECT id,password_hash,state FROM twiggy_users WHERE email=?', email))); },
+    findEmail(email) {
+      return serialized(() => decodeProfile(get("SELECT id,password_hash,json_extract(state,'$.profile') AS profile FROM twiggy_users WHERE email=?", email)));
+    },
     addSession(id, token, expires) {
       return serialized(() => run('INSERT INTO twiggy_sessions(token_hash,user_id,expires_at) VALUES (?,?,?)', token, id, expires));
     },
     lookup(token) {
-      return serialized(() => decode(get(`SELECT u.id,u.state FROM twiggy_sessions s JOIN twiggy_users u ON u.id=s.user_id
+      return serialized(() => decodeProfile(get(`SELECT u.id,json_extract(u.state,'$.profile') AS profile FROM twiggy_sessions s JOIN twiggy_users u ON u.id=s.user_id
         WHERE s.token_hash=? AND s.expires_at>?`, token, Date.now())));
+    },
+    takeRate(key,expires,max) {
+      return serialized(() => run(`INSERT INTO twiggy_rate_buckets(bucket_key,expires_at,used) VALUES (?,?,1)
+        ON CONFLICT(bucket_key) DO UPDATE SET used=twiggy_rate_buckets.used+1 WHERE twiggy_rate_buckets.used<?`,
+      key,expires,max).changes===1);
+    },
+    pruneExpired(cutoff) {
+      return serialized(() => {
+        run('DELETE FROM twiggy_rate_buckets WHERE expires_at<?',cutoff);
+        run('DELETE FROM twiggy_sessions WHERE expires_at<?',cutoff);
+      });
     },
     async withChat(id, fn) {
       const last = chatPending.get(id) ?? Promise.resolve();
@@ -232,10 +267,10 @@ export async function createUser(profile, credentials) {
   let email = null, passwordHash = null;
   if (credentials) {
     email = normalizeEmail(credentials.email);
-    if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Enter a valid email address.');
+    if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw invalidInput('Enter a valid email address.');
     const password = credentials.password;
     if (typeof password !== 'string' || password.length < 8 || Buffer.byteLength(password) > 256) {
-      throw new Error('Password must be at least 8 characters and at most 256 bytes.');
+      throw invalidInput('Password must be at least 8 characters and at most 256 bytes.');
     }
     const salt = randomBytes(16).toString('hex');
     passwordHash = `${salt}:${(await hashPassword(password, salt, 64)).toString('hex')}`;
@@ -251,20 +286,31 @@ export async function createUser(profile, credentials) {
 }
 export async function login(email, password) {
   email = normalizeEmail(email);
-  if (email.length > 254 || typeof password !== 'string' || Buffer.byteLength(password) > 256) throw new Error('Invalid email or password.');
+  if (email.length > 254 || typeof password !== 'string' || Buffer.byteLength(password) > 256) throw invalidCredentials();
   const db = await database();
   const row = await db.findEmail(email);
   const [salt, expected] = (row?.password_hash ?? `${'0'.repeat(32)}:${'0'.repeat(128)}`).split(':');
   const digest = await hashPassword(password, salt, 64);
-  if (!timingSafeEqual(digest, Buffer.from(expected, 'hex')) || !row) throw new Error('Invalid email or password.');
+  if (!timingSafeEqual(digest, Buffer.from(expected, 'hex')) || !row) throw invalidCredentials();
   const token = newToken();
   await db.addSession(row.id, tokenHash(token), Date.now() + SESSION_MS);
-  return { id: row.id, token, profile: row.state.profile };
+  return { id: row.id, token, profile: row.profile };
 }
 export async function authenticate(token) {
   if (typeof token !== 'string' || !/^[a-zA-Z0-9_-]{43}$/.test(token)) return null;
   const row = await (await database()).lookup(tokenHash(token));
-  return row ? { id: row.id, profile: row.state.profile } : null;
+  return row ? { id: row.id, profile: row.profile } : null;
+}
+let pruneAfter = 0;
+export async function takeRateBucket(key,expires,max) {
+  const db = await database();
+  const now = Date.now();
+  if (now>=pruneAfter) {
+    pruneAfter = now + 10 * 60_000;
+    // Keep a short cushion for in-flight requests near minute boundaries.
+    await db.pruneExpired(now-60_000).catch(()=>{});
+  }
+  return await db.takeRate(key,expires,max);
 }
 export async function revokeToken(token) {
   if (typeof token === 'string' && /^[a-zA-Z0-9_-]{43}$/.test(token)) await (await database()).revoke(tokenHash(token));

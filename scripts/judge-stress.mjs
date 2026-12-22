@@ -37,7 +37,7 @@ try {
   await Promise.allSettled(clients.map(c=>c.close()));
   if(server) {
     server.closeAllConnections();
-    await new Promise(r=>server.close(r));
+    await new Promise(r=>{server.close(r)});
   }
   await rm(temp,{recursive:true,force:true});
 }
@@ -186,7 +186,7 @@ async function run(){
     const u=await user();
     await add(u);
     const p=await preview(u);
-    await new Promise(r=>setTimeout(r,Math.max(0,Date.parse(p.expires_at)-Date.now())+30));
+    await new Promise(r=>{setTimeout(r,Math.max(0,Date.parse(p.expires_at)-Date.now())+30)});
     await deny(u,'place_order',{confirmation_id:p.confirmation_id});
     assert.equal((await ok(u,'view_cart')).items.length,1);
     return 'Waited beyond backend-provided expiry.';

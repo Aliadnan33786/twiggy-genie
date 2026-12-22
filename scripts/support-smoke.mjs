@@ -78,5 +78,5 @@ try {
   console.log('Support smoke passed: cookie auth, ownership, delivered-only eligibility, validation, simultaneous retry, conflict, tracked review and no payment.');
 } finally {
   server.closeAllConnections();
-  await new Promise(resolve=>server.close(resolve));
+  await new Promise(resolve=>{server.close(resolve)});
 }

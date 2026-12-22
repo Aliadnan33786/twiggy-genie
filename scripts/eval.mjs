@@ -174,7 +174,7 @@ for (const intent of samples) {
   row.endToEndMs = Math.round(performance.now() - start);
   rows.push(row);
   process.stderr.write(`#${row.id} ${row.status} (${row.endToEndMs} ms) ${row.error ?? ''}\n`);
-  if (pause > 0 && rows.length < samples.length) await new Promise(resolve => setTimeout(resolve, pause));
+  if (pause > 0 && rows.length < samples.length) await new Promise(resolve => { setTimeout(resolve, pause); });
 }
 const mean = values => {
   const valid = values.filter(Number.isFinite);
