@@ -24,6 +24,7 @@ const direct='https://example.invalid/v1/chat/completions';
 const calls=[];
 let replyMode='ok';
 let aborted=false;
+let mockExtraction;
 globalThis.fetch=async(input,options)=>{
   const url=new URL(input instanceof Request?input.url:String(input));
   if(url.origin===origin)return await baseFetch(input,options);
@@ -35,7 +36,7 @@ globalThis.fetch=async(input,options)=>{
   if(replyMode==='timeout')return await new Promise((_,reject)=>{
     options.signal.addEventListener('abort',()=>{aborted=true;reject(options.signal.reason);},{once:true});
   });
-  const result=replyMode==='unsupported'?{intent:'place_order'}:{intent:'search',query:'millet khichdi'};
+  const result=replyMode==='unsupported'?{intent:'place_order'}:mockExtraction??{intent:'search',query:'millet khichdi'};
   return Response.json({choices:[{message:{content:JSON.stringify(result)}}],
     usage:{prompt_tokens:50,completion_tokens:12}});
 };
@@ -49,8 +50,8 @@ async function request(path,{token,body}={}){
   assert(response.ok,JSON.stringify(value));
   return value;
 }
-const fresh=async()=>(await request('/api/eval/token',{body:{city:'Mumbai',diet:'veg',allergens:['peanut'],
-  address:'Stored Demo Address Never Forwarded',budget:500}})).token;
+const fresh=async(profile={})=>(await request('/api/eval/token',{body:{city:'Mumbai',diet:'veg',allergens:['peanut'],
+  address:'Stored Demo Address Never Forwarded',budget:500,...profile}})).token;
 const chat=(token,message)=>request('/api/chat',{token,body:{message}});
 function notOrdered(result){
   assert(!result.order && !result.trace.some(t=>t.name==='place_order'),result.reply);
@@ -128,6 +129,39 @@ try{
   notOrdered(privateHealth);
 
   replyMode='ok';
+  // These provider guesses model the failure mode for hosted sample intents
+  // #2 and #27; no raw Gemini extraction or real provider calls are used.
+  mockExtraction={intent:'order',query:'light jain lunch',cuisine:'Healthy'};
+  const lunch=await chat(await fresh({diet:'jain',allergens:[]}), 'get me a light jain lunch');
+  assert.equal(lunch.decision,'preview',lunch.reply);
+  assert.equal(lunch.usage.provider,'gemini');
+  assert.match(lunch.cart.items[0].name,/Sprouts Chaat/);
+  assert(lunch.cart.items.every(d=>d.veg_type==='veg'&&d.jain_friendly));
+  notOrdered(lunch);
+
+  mockExtraction={intent:'order',query:'dessert',max_price:500};
+  const delhi={city:'Delhi',diet:'veg',allergens:['tree_nut']};
+  const dessert=await chat(await fresh(delhi),'a dessert under 150');
+  assert.equal(dessert.decision,'preview',dessert.reply);
+  assert.match(dessert.cart.items[0].name,/Gulab Jamun/);
+  assert(dessert.cart.total<=150);
+  assert(dessert.cart.items.every(d=>!d.allergens.includes('tree_nut')));
+  notOrdered(dessert);
+
+  mockExtraction={intent:'order',query:'dessert',max_eta:5};
+  const stricter=await chat(await fresh(delhi),'a dessert under 150');
+  assert(['refuse','alternative'].includes(stricter.decision),stricter.reply);
+  assert.deepEqual(stricter.cart.items,[]);
+  notOrdered(stricter);
+
+  mockExtraction={intent:'search',query:'fruit custard',cuisine:'Desserts'};
+  const specific=await chat(await fresh(delhi),'Show me Fruit Custard under ₹300');
+  assert.equal(specific.decision,'alternative',specific.reply);
+  assert(specific.suggestions.length&&specific.suggestions.every(d=>/Fruit Custard/.test(d.name)&&d.total<=300));
+  assert.deepEqual(specific.cart.items,[]);
+  notOrdered(specific);
+  mockExtraction=undefined;
+
   delete process.env.GEMINI_API_KEY;
   await chat(await fresh(),'Show millet khichdi');
   assert.equal(calls.at(-1).url,direct);

@@ -413,6 +413,23 @@ function scopedPlan(plan, local, profile, state) {
   });
 }
 const GEMINI_CHAT_URL='https://generativelanguage.googleapis.com/v1beta/openai/chat/completions';
+// These are requests for a menu category or a broad meal, not names of
+// dishes. Do not turn them into an extra exact-name search constraint.
+const broadMealCategory = new RegExp(
+  `^(?:(?:please|can you|could you|would you|i want|i need|i(?:'d| would) like|get me|get us|order(?: me)?|find(?: me)?|show(?: me)?|suggest(?: me)?|recommend(?: me)?)\\s+)*` +
+  `(?:(?:a|an|some|any|light|jain|vegetarian|veg|jain-friendly)\\s+)*(?:desserts?|lunch|dinner|breakfast|meals?)\\b` +
+  `(?:\\s+(?:${capWords})\\s+(?:${currencyPattern}\\s*)?${amountPattern}(?:\\s+rupees)?)?` +
+  `(?:\\s+(?:all[ -]in|including (?:fees|delivery|everything)))?(?:[, ]+please)?[.!? ]*$`, 'i',
+);
+function mergeProviderIntent(provider, local, text) {
+  const broad = !local.query && !local.dish_id && broadMealCategory.test(text);
+  return {
+    ...provider,
+    ...local,
+    ...(broad ? { query:undefined, cuisine:local.cuisine } : {}),
+    intent:local.intent === 'unknown' ? provider.intent : local.intent,
+  };
+}
 function providerConfig() {
   const geminiKey = process.env.GEMINI_API_KEY?.trim();
   if (geminiKey) return {
@@ -833,7 +850,7 @@ export async function chat({ token, profile = {}, message, baseUrl, mcpTransport
         try {
           const result = await parseWithProvider(config, text, local);
           usage = result.usage;
-          plan = { ...result.plan, ...local, intent: local.intent === 'unknown' ? result.plan.intent : local.intent };
+          plan = mergeProviderIntent(result.plan,local,s);
         } catch { usage = { mode:'deterministic', providerFallback:true, provider:config.source }; }
       }
     }

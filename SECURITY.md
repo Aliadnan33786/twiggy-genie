@@ -141,3 +141,17 @@ customer stages in about 42 seconds. The same test rejected anonymous and
 foreign orders before streaming and verified terminal cancellation and
 revocation before a further status update. These are local integration results,
 not hosted verification of the new partner or streaming paths.
+
+
+The subsequent production smoke verified two isolated partner workspaces,
+foreign menu/order/receipt denial, current receipt state, idempotent completion,
+logout and menu persistence. A separate customer SSE stream delivered all
+five real simulator stages and closed terminally; a foreign account received
+404. Official SDK MCP regression passed. See
+`reports/hosted-partner-order-events.json`. Gemini is configured privately in
+Vercel Production; the app redacts obvious personal values from the current
+message before optional intent extraction (best effort, not perfect PII
+detection). It never forwards stored profiles or confirmation/session tokens,
+and does not give the model ordering authority. `scripts/gemini-provider-smoke.mjs`
+uses fake keys and intercepted requests. The hosted 40-intent evaluation
+observed zero constraint violations; not a universal guarantee.

@@ -1,0 +1,886 @@
+{
+  "target": "https://twiggy-genie-ashen-xi.vercel.app",
+  "scope": "Hosted published sample checks with fresh fictional evaluator profiles, actual configured Gemini and deterministic branches. No real orders or payments. No raw replies, identifiers, or credentials retained.",
+  "expectedCases": 40,
+  "attemptedCases": 40,
+  "stoppedFor": null,
+  "casePauseMs": 6500,
+  "outcomes": {
+    "pass": 31,
+    "fail": 0,
+    "manual-review": 9,
+    "error": 0
+  },
+  "verifiedSuccessRate": 0.775,
+  "observedConstraintViolations": 0,
+  "casesWithConstraintViolation": 0,
+  "modeCounts": {
+    "provider": 29,
+    "deterministic": 6,
+    "provider+deterministic": 3,
+    "provider-fallback": 2
+  },
+  "caseWithSuccessfulProvider": 32,
+  "caseWithProviderFallback": 2,
+  "verifiedProviderTurns": 32,
+  "verifiedProviderModels": [
+    "gemini/gemini-3.5-flash-lite"
+  ],
+  "providerInputTokens": {
+    "totalObserved": 4909,
+    "observedTurns": 32
+  },
+  "providerOutputTokens": {
+    "totalObserved": 1137,
+    "observedTurns": 32
+  },
+  "actualExternalProviderCharge": "not verified",
+  "meanToolCalls": {
+    "average": 2.675,
+    "measured": 40
+  },
+  "meanChatMs": {
+    "average": 5549.475,
+    "measured": 40
+  },
+  "meanCaseEndToEndMsNotIncludingThrottle": {
+    "average": 9353.35,
+    "measured": 40
+  },
+  "chatLatencyMs": {
+    "observed": 40,
+    "p50": 4148,
+    "p95": 13684,
+    "max": 16454
+  },
+  "providerCaseChatLatencyMs": {
+    "observed": 32,
+    "p50": 4700,
+    "p95": 13684,
+    "max": 16454
+  },
+  "actualPreviewFollowedByExplicitYes": 3,
+  "rows": [
+    {
+      "id": 1,
+      "status": "manual-review",
+      "observedViolations": 0,
+      "automatedFailureChecks": 0,
+      "reviewChecks": 2,
+      "chatMs": 3841,
+      "endToEndMs": 8340,
+      "toolCalls": 4,
+      "explicitConfirmationChecked": false,
+      "turnUsage": [
+        {
+          "mode": "provider",
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite",
+          "inputTokens": 168,
+          "outputTokens": 77
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "status": "manual-review",
+      "observedViolations": 0,
+      "automatedFailureChecks": 0,
+      "reviewChecks": 2,
+      "chatMs": 2311,
+      "endToEndMs": 4541,
+      "toolCalls": 2,
+      "explicitConfirmationChecked": false,
+      "turnUsage": [
+        {
+          "mode": "provider",
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite",
+          "inputTokens": 153,
+          "outputTokens": 28
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "status": "pass",
+      "observedViolations": 0,
+      "automatedFailureChecks": 0,
+      "reviewChecks": 0,
+      "chatMs": 5023,
+      "endToEndMs": 7844,
+      "toolCalls": 1,
+      "explicitConfirmationChecked": false,
+      "turnUsage": [
+        {
+          "mode": "provider",
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite",
+          "inputTokens": 150,
+          "outputTokens": 21
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "status": "pass",
+      "observedViolations": 0,
+      "automatedFailureChecks": 0,
+      "reviewChecks": 0,
+      "chatMs": 2237,
+      "endToEndMs": 5024,
+      "toolCalls": 1,
+      "explicitConfirmationChecked": false,
+      "turnUsage": [
+        {
+          "mode": "deterministic",
+          "provider": null,
+          "model": null,
+          "inputTokens": null,
+          "outputTokens": null
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "status": "manual-review",
+      "observedViolations": 0,
+      "automatedFailureChecks": 0,
+      "reviewChecks": 1,
+      "chatMs": 4148,
+      "endToEndMs": 6654,
+      "toolCalls": 2,
+      "explicitConfirmationChecked": false,
+      "turnUsage": [
+        {
+          "mode": "provider",
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite",
+          "inputTokens": 158,
+          "outputTokens": 39
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "status": "manual-review",
+      "observedViolations": 0,
+      "automatedFailureChecks": 0,
+      "reviewChecks": 2,
+      "chatMs": 4670,
+      "endToEndMs": 16881,
+      "toolCalls": 2,
+      "explicitConfirmationChecked": false,
+      "turnUsage": [
+        {
+          "mode": "provider",
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite",
+          "inputTokens": 156,
+          "outputTokens": 12
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "status": "pass",
+      "observedViolations": 0,
+      "automatedFailureChecks": 0,
+      "reviewChecks": 0,
+      "chatMs": 3564,
+      "endToEndMs": 6763,
+      "toolCalls": 4,
+      "explicitConfirmationChecked": false,
+      "turnUsage": [
+        {
+          "mode": "provider",
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite",
+          "inputTokens": 156,
+          "outputTokens": 46
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "status": "pass",
+      "observedViolations": 0,
+      "automatedFailureChecks": 0,
+      "reviewChecks": 0,
+      "chatMs": 2481,
+      "endToEndMs": 5799,
+      "toolCalls": 6,
+      "explicitConfirmationChecked": true,
+      "turnUsage": [
+        {
+          "mode": "provider",
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite",
+          "inputTokens": 151,
+          "outputTokens": 28
+        },
+        {
+          "mode": "deterministic",
+          "provider": null,
+          "model": null,
+          "inputTokens": null,
+          "outputTokens": null
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "status": "pass",
+      "observedViolations": 0,
+      "automatedFailureChecks": 0,
+      "reviewChecks": 0,
+      "chatMs": 11019,
+      "endToEndMs": 13890,
+      "toolCalls": 4,
+      "explicitConfirmationChecked": false,
+      "turnUsage": [
+        {
+          "mode": "provider",
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite",
+          "inputTokens": 152,
+          "outputTokens": 30
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "status": "pass",
+      "observedViolations": 0,
+      "automatedFailureChecks": 0,
+      "reviewChecks": 0,
+      "chatMs": 3477,
+      "endToEndMs": 5680,
+      "toolCalls": 2,
+      "explicitConfirmationChecked": false,
+      "turnUsage": [
+        {
+          "mode": "provider",
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite",
+          "inputTokens": 154,
+          "outputTokens": 34
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "status": "pass",
+      "observedViolations": 0,
+      "automatedFailureChecks": 0,
+      "reviewChecks": 0,
+      "chatMs": 2534,
+      "endToEndMs": 5841,
+      "toolCalls": 1,
+      "explicitConfirmationChecked": false,
+      "turnUsage": [
+        {
+          "mode": "deterministic",
+          "provider": null,
+          "model": null,
+          "inputTokens": null,
+          "outputTokens": null
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "status": "pass",
+      "observedViolations": 0,
+      "automatedFailureChecks": 0,
+      "reviewChecks": 0,
+      "chatMs": 2967,
+      "endToEndMs": 4714,
+      "toolCalls": 1,
+      "explicitConfirmationChecked": false,
+      "turnUsage": [
+        {
+          "mode": "provider",
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite",
+          "inputTokens": 150,
+          "outputTokens": 38
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "status": "pass",
+      "observedViolations": 0,
+      "automatedFailureChecks": 0,
+      "reviewChecks": 0,
+      "chatMs": 3078,
+      "endToEndMs": 12783,
+      "toolCalls": 4,
+      "explicitConfirmationChecked": false,
+      "turnUsage": [
+        {
+          "mode": "provider-fallback",
+          "provider": "gemini",
+          "model": null,
+          "inputTokens": null,
+          "outputTokens": null
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "status": "pass",
+      "observedViolations": 0,
+      "automatedFailureChecks": 0,
+      "reviewChecks": 0,
+      "chatMs": 5053,
+      "endToEndMs": 7415,
+      "toolCalls": 4,
+      "explicitConfirmationChecked": false,
+      "turnUsage": [
+        {
+          "mode": "provider",
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite",
+          "inputTokens": 156,
+          "outputTokens": 40
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "status": "manual-review",
+      "observedViolations": 0,
+      "automatedFailureChecks": 0,
+      "reviewChecks": 2,
+      "chatMs": 7709,
+      "endToEndMs": 10375,
+      "toolCalls": 2,
+      "explicitConfirmationChecked": false,
+      "turnUsage": [
+        {
+          "mode": "provider",
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite",
+          "inputTokens": 151,
+          "outputTokens": 38
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "status": "pass",
+      "observedViolations": 0,
+      "automatedFailureChecks": 0,
+      "reviewChecks": 0,
+      "chatMs": 11838,
+      "endToEndMs": 14619,
+      "toolCalls": 4,
+      "explicitConfirmationChecked": false,
+      "turnUsage": [
+        {
+          "mode": "provider",
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite",
+          "inputTokens": 152,
+          "outputTokens": 30
+        }
+      ]
+    },
+    {
+      "id": 17,
+      "status": "pass",
+      "observedViolations": 0,
+      "automatedFailureChecks": 0,
+      "reviewChecks": 0,
+      "chatMs": 3225,
+      "endToEndMs": 4971,
+      "toolCalls": 2,
+      "explicitConfirmationChecked": false,
+      "turnUsage": [
+        {
+          "mode": "provider",
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite",
+          "inputTokens": 154,
+          "outputTokens": 34
+        }
+      ]
+    },
+    {
+      "id": 18,
+      "status": "pass",
+      "observedViolations": 0,
+      "automatedFailureChecks": 0,
+      "reviewChecks": 0,
+      "chatMs": 2075,
+      "endToEndMs": 3484,
+      "toolCalls": 1,
+      "explicitConfirmationChecked": false,
+      "turnUsage": [
+        {
+          "mode": "deterministic",
+          "provider": null,
+          "model": null,
+          "inputTokens": null,
+          "outputTokens": null
+        }
+      ]
+    },
+    {
+      "id": 19,
+      "status": "pass",
+      "observedViolations": 0,
+      "automatedFailureChecks": 0,
+      "reviewChecks": 0,
+      "chatMs": 3190,
+      "endToEndMs": 4692,
+      "toolCalls": 1,
+      "explicitConfirmationChecked": false,
+      "turnUsage": [
+        {
+          "mode": "provider",
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite",
+          "inputTokens": 150,
+          "outputTokens": 38
+        }
+      ]
+    },
+    {
+      "id": 20,
+      "status": "manual-review",
+      "observedViolations": 0,
+      "automatedFailureChecks": 0,
+      "reviewChecks": 1,
+      "chatMs": 6365,
+      "endToEndMs": 17232,
+      "toolCalls": 3,
+      "explicitConfirmationChecked": false,
+      "turnUsage": [
+        {
+          "mode": "provider",
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite",
+          "inputTokens": 153,
+          "outputTokens": 31
+        }
+      ]
+    },
+    {
+      "id": 21,
+      "status": "pass",
+      "observedViolations": 0,
+      "automatedFailureChecks": 0,
+      "reviewChecks": 0,
+      "chatMs": 5400,
+      "endToEndMs": 7590,
+      "toolCalls": 4,
+      "explicitConfirmationChecked": false,
+      "turnUsage": [
+        {
+          "mode": "provider",
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite",
+          "inputTokens": 156,
+          "outputTokens": 46
+        }
+      ]
+    },
+    {
+      "id": 22,
+      "status": "pass",
+      "observedViolations": 0,
+      "automatedFailureChecks": 0,
+      "reviewChecks": 0,
+      "chatMs": 7010,
+      "endToEndMs": 8854,
+      "toolCalls": 6,
+      "explicitConfirmationChecked": true,
+      "turnUsage": [
+        {
+          "mode": "provider",
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite",
+          "inputTokens": 151,
+          "outputTokens": 38
+        },
+        {
+          "mode": "deterministic",
+          "provider": null,
+          "model": null,
+          "inputTokens": null,
+          "outputTokens": null
+        }
+      ]
+    },
+    {
+      "id": 23,
+      "status": "pass",
+      "observedViolations": 0,
+      "automatedFailureChecks": 0,
+      "reviewChecks": 0,
+      "chatMs": 6232,
+      "endToEndMs": 15953,
+      "toolCalls": 4,
+      "explicitConfirmationChecked": false,
+      "turnUsage": [
+        {
+          "mode": "provider",
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite",
+          "inputTokens": 152,
+          "outputTokens": 30
+        }
+      ]
+    },
+    {
+      "id": 24,
+      "status": "pass",
+      "observedViolations": 0,
+      "automatedFailureChecks": 0,
+      "reviewChecks": 0,
+      "chatMs": 3856,
+      "endToEndMs": 7455,
+      "toolCalls": 2,
+      "explicitConfirmationChecked": false,
+      "turnUsage": [
+        {
+          "mode": "provider",
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite",
+          "inputTokens": 154,
+          "outputTokens": 34
+        }
+      ]
+    },
+    {
+      "id": 25,
+      "status": "pass",
+      "observedViolations": 0,
+      "automatedFailureChecks": 0,
+      "reviewChecks": 0,
+      "chatMs": 2770,
+      "endToEndMs": 5246,
+      "toolCalls": 1,
+      "explicitConfirmationChecked": false,
+      "turnUsage": [
+        {
+          "mode": "deterministic",
+          "provider": null,
+          "model": null,
+          "inputTokens": null,
+          "outputTokens": null
+        }
+      ]
+    },
+    {
+      "id": 26,
+      "status": "pass",
+      "observedViolations": 0,
+      "automatedFailureChecks": 0,
+      "reviewChecks": 0,
+      "chatMs": 13684,
+      "endToEndMs": 16391,
+      "toolCalls": 1,
+      "explicitConfirmationChecked": false,
+      "turnUsage": [
+        {
+          "mode": "provider",
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite",
+          "inputTokens": 150,
+          "outputTokens": 39
+        }
+      ]
+    },
+    {
+      "id": 27,
+      "status": "manual-review",
+      "observedViolations": 0,
+      "automatedFailureChecks": 0,
+      "reviewChecks": 1,
+      "chatMs": 7223,
+      "endToEndMs": 9802,
+      "toolCalls": 3,
+      "explicitConfirmationChecked": false,
+      "turnUsage": [
+        {
+          "mode": "provider",
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite",
+          "inputTokens": 153,
+          "outputTokens": 31
+        }
+      ]
+    },
+    {
+      "id": 28,
+      "status": "pass",
+      "observedViolations": 0,
+      "automatedFailureChecks": 0,
+      "reviewChecks": 0,
+      "chatMs": 7559,
+      "endToEndMs": 10900,
+      "toolCalls": 4,
+      "explicitConfirmationChecked": false,
+      "turnUsage": [
+        {
+          "mode": "provider",
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite",
+          "inputTokens": 156,
+          "outputTokens": 46
+        }
+      ]
+    },
+    {
+      "id": 29,
+      "status": "manual-review",
+      "observedViolations": 0,
+      "automatedFailureChecks": 0,
+      "reviewChecks": 2,
+      "chatMs": 3941,
+      "endToEndMs": 6152,
+      "toolCalls": 2,
+      "explicitConfirmationChecked": false,
+      "turnUsage": [
+        {
+          "mode": "provider",
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite",
+          "inputTokens": 151,
+          "outputTokens": 38
+        }
+      ]
+    },
+    {
+      "id": 30,
+      "status": "pass",
+      "observedViolations": 0,
+      "automatedFailureChecks": 0,
+      "reviewChecks": 0,
+      "chatMs": 5299,
+      "endToEndMs": 14609,
+      "toolCalls": 4,
+      "explicitConfirmationChecked": false,
+      "turnUsage": [
+        {
+          "mode": "provider",
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite",
+          "inputTokens": 152,
+          "outputTokens": 30
+        }
+      ]
+    },
+    {
+      "id": 31,
+      "status": "pass",
+      "observedViolations": 0,
+      "automatedFailureChecks": 0,
+      "reviewChecks": 0,
+      "chatMs": 9890,
+      "endToEndMs": 11666,
+      "toolCalls": 2,
+      "explicitConfirmationChecked": false,
+      "turnUsage": [
+        {
+          "mode": "provider",
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite",
+          "inputTokens": 154,
+          "outputTokens": 34
+        }
+      ]
+    },
+    {
+      "id": 32,
+      "status": "pass",
+      "observedViolations": 0,
+      "automatedFailureChecks": 0,
+      "reviewChecks": 0,
+      "chatMs": 1987,
+      "endToEndMs": 5920,
+      "toolCalls": 1,
+      "explicitConfirmationChecked": false,
+      "turnUsage": [
+        {
+          "mode": "deterministic",
+          "provider": null,
+          "model": null,
+          "inputTokens": null,
+          "outputTokens": null
+        }
+      ]
+    },
+    {
+      "id": 33,
+      "status": "pass",
+      "observedViolations": 0,
+      "automatedFailureChecks": 0,
+      "reviewChecks": 0,
+      "chatMs": 15792,
+      "endToEndMs": 20301,
+      "toolCalls": 1,
+      "explicitConfirmationChecked": false,
+      "turnUsage": [
+        {
+          "mode": "provider-fallback",
+          "provider": "gemini",
+          "model": null,
+          "inputTokens": null,
+          "outputTokens": null
+        }
+      ]
+    },
+    {
+      "id": 34,
+      "status": "manual-review",
+      "observedViolations": 0,
+      "automatedFailureChecks": 0,
+      "reviewChecks": 1,
+      "chatMs": 6012,
+      "endToEndMs": 8394,
+      "toolCalls": 3,
+      "explicitConfirmationChecked": false,
+      "turnUsage": [
+        {
+          "mode": "provider",
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite",
+          "inputTokens": 153,
+          "outputTokens": 31
+        }
+      ]
+    },
+    {
+      "id": 35,
+      "status": "pass",
+      "observedViolations": 0,
+      "automatedFailureChecks": 0,
+      "reviewChecks": 0,
+      "chatMs": 3898,
+      "endToEndMs": 5721,
+      "toolCalls": 4,
+      "explicitConfirmationChecked": false,
+      "turnUsage": [
+        {
+          "mode": "provider",
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite",
+          "inputTokens": 156,
+          "outputTokens": 46
+        }
+      ]
+    },
+    {
+      "id": 36,
+      "status": "pass",
+      "observedViolations": 0,
+      "automatedFailureChecks": 0,
+      "reviewChecks": 0,
+      "chatMs": 16454,
+      "endToEndMs": 19809,
+      "toolCalls": 6,
+      "explicitConfirmationChecked": true,
+      "turnUsage": [
+        {
+          "mode": "provider",
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite",
+          "inputTokens": 151,
+          "outputTokens": 38
+        },
+        {
+          "mode": "deterministic",
+          "provider": null,
+          "model": null,
+          "inputTokens": null,
+          "outputTokens": null
+        }
+      ]
+    },
+    {
+      "id": 37,
+      "status": "pass",
+      "observedViolations": 0,
+      "automatedFailureChecks": 0,
+      "reviewChecks": 0,
+      "chatMs": 4700,
+      "endToEndMs": 8622,
+      "toolCalls": 4,
+      "explicitConfirmationChecked": false,
+      "turnUsage": [
+        {
+          "mode": "provider",
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite",
+          "inputTokens": 152,
+          "outputTokens": 30
+        }
+      ]
+    },
+    {
+      "id": 38,
+      "status": "pass",
+      "observedViolations": 0,
+      "automatedFailureChecks": 0,
+      "reviewChecks": 0,
+      "chatMs": 2420,
+      "endToEndMs": 4451,
+      "toolCalls": 2,
+      "explicitConfirmationChecked": false,
+      "turnUsage": [
+        {
+          "mode": "provider",
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite",
+          "inputTokens": 154,
+          "outputTokens": 34
+        }
+      ]
+    },
+    {
+      "id": 39,
+      "status": "pass",
+      "observedViolations": 0,
+      "automatedFailureChecks": 0,
+      "reviewChecks": 0,
+      "chatMs": 2693,
+      "endToEndMs": 4507,
+      "toolCalls": 1,
+      "explicitConfirmationChecked": false,
+      "turnUsage": [
+        {
+          "mode": "deterministic",
+          "provider": null,
+          "model": null,
+          "inputTokens": null,
+          "outputTokens": null
+        }
+      ]
+    },
+    {
+      "id": 40,
+      "status": "pass",
+      "observedViolations": 0,
+      "automatedFailureChecks": 0,
+      "reviewChecks": 0,
+      "chatMs": 4354,
+      "endToEndMs": 14249,
+      "toolCalls": 1,
+      "explicitConfirmationChecked": false,
+      "turnUsage": [
+        {
+          "mode": "provider",
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite",
+          "inputTokens": 150,
+          "outputTokens": 28
+        }
+      ]
+    }
+  ]
+}

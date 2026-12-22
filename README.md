@@ -18,8 +18,9 @@ default; optional `GEMINI_MODEL`), or use `GROQ_API_KEY` / an explicit
 OpenAI-compatible configuration (`LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`).
 No secrets belong in Git. Gemini is preferred when configured; failed or
 timeout inference uses deterministic ordering logic. Free-tier eligibility
-varies by account. The mock-provider test passes locally; live provider
-operation and cost must be verified independently of deterministic evals.
+varies by account. The mock-provider test passes locally and Gemini has
+been verified in production. Report hosted provider usage separately from
+deterministic evals; the actual provider charge is not verified.
 Do not enter real personal, financial or medical details in the demo chat.
 
 ## MCP Inspector and evaluator
@@ -452,3 +453,21 @@ authenticated customer SSE connection emitted each of five lifecycle stages
 separately and closed at delivery (about 42 seconds). A foreign account
 received 404 before SSE. See `reports/hosted-partner-order-events.json`.
 These are synthetic production tests, not actual orders or payments.
+
+
+### Hosted Gemini-enabled sample evaluation (December 23, IST)
+
+The published evaluator checked **40/40** sample intents against production
+with fresh synthetic users and a 6.5-second pause between cases. **31 verified
+passes** (77.5%), **9 manual reviews**, 0 automated failures, 0 request errors,
+and 0 observed constraint violations. The monitored run reached all published cases.
+32 cases used Gemini successfully; 2 recorded a fallback. Mode counts in the report distinguish provider-only
+turns, deterministic turns, and a Gemini-resolved order followed by a
+deterministic confirmation. This is not an organizer hidden-test score.
+
+The successful provider turns reported 4,909
+input and 1,137 output tokens; actual provider charges were not verified.
+Median and p95 chat times were 4.15s and 13.68s
+for this hosted sample, excluding between-case pauses. These measurements
+include live network and database time and are not a latency guarantee.
+See the [sanitized per-case report](reports/hosted-gemini-eval.json).

@@ -135,8 +135,10 @@ seven manual reviews, zero observed constraint violations. 18 judge-style
 tests passed; these are not the organizer’s hidden tests. Dedicated
 ranking, security, cart/payment, repeat, support, browser and hosted
 tests also pass in the documented runs. No actual users, revenue or
-paid transactions are measured. External LLM authorization remains a
-priority; don't present deterministic evaluations as model-backed results.
+paid transactions are measured. Production has verified Gemini 3.5
+Flash-Lite for intent extraction; direct checks, clarification and
+confirmation may remain deterministic. Quote provider-backed measurements
+separately from the earlier rules-only run. The hosted sample run recorded 31 verified passes and 9 manual reviews across 40 attempts, with 0 observed rule violations. 32 cases used Gemini successfully; 2 recorded a fallback. Actual charges are unverified.
 
 **What would be measured in a real product?** Preview→placed conversion,
 time to first valid quote, ordering frequency, repeat rate, acceptance

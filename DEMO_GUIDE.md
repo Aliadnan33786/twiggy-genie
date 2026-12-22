@@ -91,8 +91,9 @@ uses read-only tools to browse, and asks a clarifying question if details
 are missing or unverified. It can stage a cart preview but only the user's
 explicit affirmative advances checkout. All hard rules execute in commerce,
 not in a prompt. The optional external LLM extracts intent; deterministically
-enforced tool actions remain authoritative. The hosted provider is not yet
-verified; deterministic local and hosted flows have been tested.
+enforced tool actions remain authoritative. Production Gemini 3.5 Flash-Lite
+was verified using real provider token counts. Clear authorization and safety
+checks remain deterministic, with a bounded fallback when inference fails.
 
 **An eval failure and fix?** The all-in fee upgrade revealed a dish was
 ₹302 when the user capped ₹300. The older item-price-only logic could not
@@ -120,9 +121,12 @@ a claim of passing the organizer's hidden tests. The 18 judge-style tests
 are our synthetic regression cases. Voice and Hinglish are implemented. Customer
 tracking now pushes five simulated delivery stages over SSE into the order
 card and chat, with a polling fallback. All five stages were observed on a
-real local 42-second stream; the separate local partner API smoke passed five
-checks. Hosted verification of these new paths is pending.
+real local and hosted 42-second stream; the separate partner API smoke passed
+locally and on hosted PostgreSQL. The full production Gemini-enabled eval
+completed 40 cases: 31 verified, 9 manual reviews, zero observed violations;
+see the dated raw report and separate targeted post-fix checks in README.
 
 Group links, weather-based suggestions, genuine nutrition data, real
-restaurant integration and real refunds/payments aren't implemented. External
-free model setup and the required public GitHub submission remain pending.
+restaurant integration and real refunds/payments aren't implemented. The external Gemini model is enabled and was exercised in production; actual
+provider charges were not verified. The required fresh public GitHub repository
+and submission remain separate steps.
