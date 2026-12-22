@@ -471,3 +471,18 @@ Median and p95 chat times were 4.15s and 13.68s
 for this hosted sample, excluding between-case pauses. These measurements
 include live network and database time and are not a latency guarantee.
 See the [sanitized per-case report](reports/hosted-gemini-eval.json).
+
+
+### Targeted post-evaluation correction (production `65b789b`)
+
+The original hosted Gemini-enabled run had 31 verified / 9 review, with no
+observed constraint violations. Two previously valid broad requests became
+false no-matches. The guarded merge now preserves broad-category selection
+without accepting invented exact dish/cuisine filters, retaining every hard
+constraint. Local mock-provider regression and both targeted hosted cases
+passed: #2 Jain Sprouts Chaat ₹434, explicitly confirmed into one simulated
+order; #27 tree-nut-safe Gulab Jamun ₹137, below ₹150, preview only. Both used
+real provider inference; zero violations. Across the initial full evaluation
+and targeted reruns, 33 of 40 intents have a verified pass and seven remain
+manual review. This is not a fresh post-fix full 40-case run. See
+`reports/hosted-gemini-postfix.json`.

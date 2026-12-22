@@ -94,3 +94,10 @@ steps toward a real service, not mandatory for the supplied challenge.
 **Do not claim without data/integrations:** accurate calorie/macronutrient
 counts, guaranteed allergy cross-contact safety, automated photo refunds, real
 profit/payouts, live courier GPS, or paid order processing.
+
+
+Post-eval targeted fix: both newly identified Gemini false no-matches passed
+on the updated production build, taking verified coverage across the original
+run and two targeted retests to 33 of 40, with seven manual reviews remaining.
+See [targeted report](reports/hosted-gemini-postfix.json). This is not a new
+full 40-intent run.

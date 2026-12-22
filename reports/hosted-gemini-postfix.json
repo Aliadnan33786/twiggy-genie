@@ -1,0 +1,75 @@
+{
+  "summary": {
+    "baseUrl": "https://twiggy-genie-ashen-xi.vercel.app",
+    "attempted": 2,
+    "counts": {
+      "pass": 2,
+      "fail": 0,
+      "manual-review": 0,
+      "error": 0
+    },
+    "verifiedSuccessRate": 1,
+    "sampleCasesWithConstraintViolation": 0,
+    "constraintViolations": 0,
+    "meanToolCalls": {
+      "average": 5,
+      "measured": 2
+    },
+    "meanChatMs": {
+      "average": 3247.5,
+      "measured": 2
+    },
+    "meanEndToEndMs": {
+      "average": 6100.5,
+      "measured": 2
+    },
+    "meanUsd": {
+      "average": null,
+      "measured": 0
+    },
+    "modeCounts": {
+      "provider+deterministic": 1,
+      "provider": 1
+    }
+  },
+  "rows": [
+    {
+      "id": 2,
+      "status": "pass",
+      "violations": [],
+      "failures": [],
+      "review": [],
+      "chatMs": 3075,
+      "toolCalls": 6,
+      "usage": {
+        "mode": "provider+deterministic",
+        "inputTokens": null,
+        "outputTokens": null,
+        "costUsd": null
+      },
+      "confirmationChecked": true,
+      "reply": "Cart preview: 1 × Sprouts Chaat (Combo). Food ₹403 + delivery ₹26 + platform fee ₹5 = ₹434 total. Estimated delivery: 28 min using the city centre. Payment: demo payment (simulated, no charge). Reply “yes” to continue.",
+      "endToEndMs": 6838
+    },
+    {
+      "id": 27,
+      "status": "pass",
+      "violations": [],
+      "failures": [],
+      "review": [],
+      "chatMs": 3420,
+      "toolCalls": 4,
+      "usage": {
+        "mode": "provider",
+        "inputTokens": 153,
+        "outputTokens": 31,
+        "costUsd": null
+      },
+      "confirmationChecked": false,
+      "reply": "Cart preview: 1 × Gulab Jamun (Combo). Food ₹100 + delivery ₹32 + platform fee ₹5 = ₹137 total. Estimated delivery: 52 min using the city centre. Payment: demo payment (simulated, no charge). Reply “yes” to continue.",
+      "endToEndMs": 5363
+    }
+  ],
+  "scope": "Targeted hosted rerun of the two provider-induced no-match cases, after build 65b789b. No new full 40-intent rerun.",
+  "deploymentCommit": "65b789b"
+}

@@ -157,3 +157,14 @@ and explicit yes, track and optionally cancel/support/repeat. Then show MCP
 Inspector/client and owner insights as additional evidence. Use fresh demo
 credentials; never expose actual authentication tokens. For submission the
 brief requires a new public GitHub repository; GitLab is the working repo.
+
+
+**Live model failure example:** The full 40-intent production run exposed two
+false no-match responses (Jain lunch and dessert under ₹150). Broad category
+requests could become unnecessarily exact dish/cuisine filters when the
+provider supplied speculative keywords. Tightened the merge for clearly
+broad requests while keeping every hard constraint, preserved named-dish
+queries, and retested the same two cases on the live Gemini deployment.
+Both passed, including ₹434 Jain lunch and ₹137 tree-nut-safe dessert.
+No unconfirmed order or safety violation was observed. The original
+40-case report remains unchanged and targeted reruns are separately saved.
