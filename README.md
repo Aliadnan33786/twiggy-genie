@@ -322,3 +322,11 @@ recorded 33 verified passes, seven manual-review cases and no observed
 constraint violations. See [manual API regression](reports/manual-api-regression.json),
 [latest sample-intent report](reports/local-eval-manual.json)
 and [simple judge walkthrough](DEMO_GUIDE.md).
+
+Deployed manual-flow smoke passed with a fresh synthetic tester in Singapore
+function region: search/menu, add, quantity up/down, remove, fee-inclusive
+preview, no order before approval, stale and reused confirmation refusal,
+simulated cash-on-delivery receipt, and one resulting order. Individual
+hosted cart-add, quantity increase and preview calls measured approximately
+311 ms, 375 ms and 128 ms in this run (not an SLA).
+[Hosted manual smoke](reports/hosted-manual-smoke.json).
