@@ -185,3 +185,13 @@ and a preview (not placement) after selection. The optional independent browser
 smoke script is available as `node scripts/browser-smoke.mjs` with Playwright
 and Chromium installed (or `PLAYWRIGHT_MODULE`, `CHROMIUM_EXECUTABLE`, and
 `SMOKE_SCREENSHOTS` set to local test paths).
+
+Final visual QA: Chromium rendered actual desktop (1366px) and mobile (390px)
+views with no horizontal overflow; review led to tighter hero spacing, vector
+arrow icons, and a non-overlapping mobile composer. The complete browser smoke
+then passed: real asset decode, category draft, signup, live recommendation
+selection, stale card disabling, mobile review sheet, declining and explicitly
+reapproving the cart, and order tracking. No browser JavaScript errors were
+observed. A public production request separately returned three real ₹288
+all-in recommendations, selected one into a preview, and placed it only after
+explicit yes. No actual orders, payments or chargeable transactions occurred.
