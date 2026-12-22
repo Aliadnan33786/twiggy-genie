@@ -82,7 +82,12 @@ function account(p) {
   if (profile) {
     const diets = {veg:'Vegetarian',jain:'Jain',eggetarian:'Eggetarian',nonveg:'No diet restriction'};
     summary.textContent = [profile.city, diets[profile.diet], currency(profile.budget) && currency(profile.budget) + ' default budget', profile.allergens?.length ? 'Avoid: ' + profile.allergens.join(', ') : 'No declared allergens'].filter(Boolean).join(' · ');
-  } else { summary.textContent = ''; stopTracking(); lastStatus = null; }
+  } else {
+    summary.textContent = '';
+    stopTracking(); lastStatus = null;
+    if ($('support').open) $('support').close();
+  }
+  void loadHistory();
 }
 function setMode(next) {
   mode = next;
@@ -205,14 +210,161 @@ function renderCart(cart, preview) {
     dom.cart.append(actions);
   }
 }
+const orderId = order => order?.id || order?.order_id || order?.orderId;
+const orderStatus = order => String(order?.status || order?.state || '').toLowerCase().replaceAll('_', ' ');
+const displayStatus = status => status ? status[0].toUpperCase() + status.slice(1) : 'Status unavailable';
+function draftMessage(text) {
+  dom.input.value = text;
+  $('chat').scrollIntoView({block:'start'});
+  dom.input.focus({preventScroll:true});
+}
+function button(label, classes, onClick) {
+  const b = el('button', 'button ' + classes, label);
+  b.type = 'button';
+  b.addEventListener('click', onClick);
+  return b;
+}
+let historyFetch = 0;
+async function loadHistory() {
+  const section = $('order-history'), list = $('history-list');
+  if (!profile) {
+    historyFetch++;
+    section.hidden = true;
+    list.replaceChildren();
+    return;
+  }
+  const sequence = ++historyFetch, version = accountVersion;
+  section.hidden = false;
+  if (!list.childElementCount) list.append(el('p', 'history-meta', 'Loading recent orders…'));
+  $('history-refresh').disabled = true;
+  try {
+    const {orders} = await api('orders?limit=5');
+    if (sequence !== historyFetch || version !== accountVersion) return;
+    list.replaceChildren();
+    if (!Array.isArray(orders) || !orders.length) {
+      list.append(el('p', 'history-meta', 'Your demo orders will appear here so you can track or repeat them.'));
+      return;
+    }
+    for (const order of orders) {
+      const id = orderId(order);
+      if (!id) continue;
+      const status = orderStatus(order);
+      const card = el('article', 'history-card');
+      const top = el('div', 'history-title-row');
+      top.append(el('h3', null, order.restaurant_name || 'Twiggy order'), el('span', 'history-status' + (status === 'delivered' ? ' delivered' : ''), displayStatus(status)));
+      card.append(top);
+      const names = (Array.isArray(order.items) ? order.items : []).map(item => ((Number(item.quantity) > 1 ? item.quantity + ' × ' : '') + (item.name || item.dish?.name || 'Menu item')));
+      if (names.length) card.append(el('p', 'history-items', names.slice(0, 3).join(' · ') + (names.length > 3 ? ' +' + (names.length - 3) + ' more' : '')));
+      const date = new Date(order.created_at);
+      const meta = el('p', 'history-meta');
+      if (currency(order.total)) meta.append(el('strong', null, currency(order.total)));
+      if (Number.isFinite(date.getTime())) meta.append(el('span', null, (currency(order.total) ? ' · ' : '') + new Intl.DateTimeFormat('en-IN', { day:'numeric', month:'short', year:'numeric' }).format(date)));
+      card.append(meta);
+      const actions = el('div', 'history-actions');
+      actions.append(button('View tracking', 'ghost', async () => {
+        try {
+          const result = await api('orders/' + encodeURIComponent(id));
+          if (version !== accountVersion || !result.order) return;
+          renderOrder(result.order);
+          $('order-card').focus({preventScroll:true});
+          $('order-card').scrollIntoView({block:'nearest'});
+        } catch (error) { if (version === accountVersion) bubble('error', error.message); }
+      }));
+      if (status && status !== 'cancelled') actions.append(button('Repeat order', 'ghost', () => draftMessage('repeat order ' + id)));
+      if (status === 'delivered') actions.append(button('Get help', 'ghost', () => openSupport(id)));
+      card.append(actions);
+      list.append(card);
+    }
+  } catch {
+    if (sequence === historyFetch && version === accountVersion) list.replaceChildren(el('p', 'history-meta', 'Couldn’t load your orders. Try Refresh.'));
+  } finally {
+    if (sequence === historyFetch && version === accountVersion) $('history-refresh').disabled = false;
+  }
+}
+$('history-refresh').addEventListener('click', loadHistory);
+let supportOrder = null, supportFetch = 0;
+const supportRoute = id => 'orders/' + encodeURIComponent(id) + '/support';
+function renderSupport(result) {
+  const panel = $('support-case'), form = $('support-form');
+  panel.replaceChildren();
+  const ticket = result?.case;
+  form.hidden = !result?.eligible || !!ticket;
+  $('support-refresh').hidden = !ticket;
+  $('support-refresh').textContent = 'Refresh ticket status';
+  if (ticket) {
+    const state = ({RECEIVED:'Received',UNDER_REVIEW:'Under review',REVIEW_COMPLETE:'Review complete'})[ticket.status] || 'Status unavailable';
+    const receipt = el('div','support-receipt');
+    receipt.append(el('strong',null,state),el('span',null,'Demo ticket ' + String(ticket.id)));
+    panel.append(receipt);
+  } else if (!result?.eligible) {
+    panel.append(el('p',null,'You can report an issue after a demo order is delivered.'));
+  }
+}
+async function loadSupport() {
+  const id = supportOrder;
+  const route = ++supportFetch, version = accountVersion;
+  if (!id) return;
+  $('support-error').textContent = '';
+  $('support-refresh').disabled = true;
+  try {
+    const result = await api(supportRoute(id));
+    if (route === supportFetch && version === accountVersion && $('support').open) renderSupport(result);
+  } catch (error) {
+    if (route === supportFetch && version === accountVersion && $('support').open) {
+      if ($('support-case').textContent === 'Loading order help…') $('support-case').replaceChildren();
+      $('support-error').textContent = error.message;
+      $('support-refresh').textContent = 'Try again';
+      $('support-refresh').hidden = false;
+    }
+  } finally {
+    if (route === supportFetch && version === accountVersion) $('support-refresh').disabled = false;
+  }
+}
+function openSupport(id) {
+  if (!profile || !id) return;
+  if ($('support').open) return;
+  supportOrder = id;
+  $('support-form').reset();
+  $('support-form').hidden = true;
+  $('support-case').textContent = 'Loading order help…';
+  $('support-refresh').hidden = true;
+  $('support-send').disabled = false;
+  $('support').showModal();
+  void loadSupport();
+}
+$('support-close').addEventListener('click', () => $('support').close());
+$('support').addEventListener('close', () => { supportOrder = null; supportFetch++; });
+$('support-refresh').addEventListener('click', loadSupport);
+$('tracked-support').addEventListener('click', () => openSupport(currentOrder));
+$('support-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  if (!supportOrder || $('support-send').disabled) return;
+  const route = ++supportFetch, version = accountVersion, id = supportOrder;
+  $('support-send').disabled = true;
+  $('support-error').textContent = '';
+  const payload = Object.fromEntries(new FormData(event.currentTarget));
+  try {
+    const result = await api(supportRoute(id), 'POST', payload);
+    if (route === supportFetch && version === accountVersion && $('support').open) renderSupport(result);
+  } catch (error) {
+    if (route === supportFetch && version === accountVersion && $('support').open) {
+      if (error.status === 409) { await loadSupport(); }
+      else $('support-error').textContent = error.message;
+    }
+  } finally {
+    if (id === supportOrder && version === accountVersion) $('support-send').disabled = false;
+  }
+});
+
 function renderOrder(order) {
   if (!order) return;
   const newId = order.id || order.order_id || order.orderId || currentOrder;
   if (newId !== currentOrder) lastStatus = null;
   currentOrder = newId;
-  const status = String(order.status || order.state || 'Placed').toLowerCase().replaceAll('_', ' ');
+  const status = orderStatus(order) || 'placed';
   $('order-card').hidden = false;
-  $('order-state').textContent = status[0].toUpperCase() + status.slice(1);
+  $('order-state').textContent = displayStatus(status);
+  $('tracked-help').hidden = status !== 'delivered';
   $('refresh-order').hidden = !currentOrder;
   const steps = ['Placed', 'Accepted', 'Preparing', 'Out for delivery', 'Delivered'];
   const stepIndex = steps.findIndex(step => step.toLowerCase() === status);
@@ -224,6 +376,7 @@ function renderOrder(order) {
     if (i === stepIndex) item.setAttribute('aria-current', 'step');
     progress.append(item);
   });
+  if (lastStatus !== status && ['delivered','cancelled'].includes(status)) void loadHistory();
   lastStatus = status;
   stopTracking();
   if (profile && currentOrder && !['delivered','cancelled'].includes(status)) {
@@ -268,8 +421,9 @@ async function submitChat(message) {
     const reply = bubble('genie', result.reply || 'No reply yet.');
     recommendationCards(reply, result.suggestions);
     traceDetail(reply, result.trace);
+    addListen(reply, result.reply);
     if ('cart' in result) renderCart(result.cart, result.preview);
-    if (result.order) renderOrder(result.order);
+    if (result.order) { renderOrder(result.order); void loadHistory(); }
     if (result.preview) {
       const review = el('button', 'button ghost review-link', 'Review cart and total');
       review.type = 'button';
@@ -317,12 +471,86 @@ $('close-cart').addEventListener('click', () => $('cart-sheet').close());
 $('cart-sheet').addEventListener('close', () => $('cart-home').append($('cart')));
 mobile.addEventListener('change', event => { if (!event.matches && $('cart-sheet').open) $('cart-sheet').close(); });
 for (const button of document.querySelectorAll('[data-prompt]')) {
-  button.addEventListener('click', () => {
-    dom.input.value = button.dataset.prompt;
-    $('chat').scrollIntoView({block:'start'});
-    dom.input.focus({preventScroll:true});
-  });
+  button.addEventListener('click', () => draftMessage(button.dataset.prompt));
 }
+const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+let reading = null;
+function stopReading() {
+  const previous = reading;
+  reading = null;
+  if (!previous) return;
+  previous.button.textContent = 'Listen';
+  previous.button.setAttribute('aria-pressed','false');
+  try { window.speechSynthesis.cancel(); } catch {}
+}
+function addListen(reply, text) {
+  if (typeof text !== 'string' || !text.trim() || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
+  const listen = button('Listen', 'ghost listen-button', () => {
+    const same = reading?.button === listen;
+    stopReading();
+    if (same) return;
+    try {
+      const utterance = new window.SpeechSynthesisUtterance(text);
+      const record = { utterance, button:listen };
+      utterance.lang = 'en-IN';
+      const finish = failed => {
+        if (reading !== record) return;
+        reading = null;
+        listen.textContent = 'Listen';
+        listen.setAttribute('aria-pressed','false');
+        if (failed) voiceNotice('Read-aloud wasn’t available. You can read Genie’s message in the chat.');
+      };
+      utterance.onend = () => finish(false);
+      utterance.onerror = () => finish(true);
+      reading = record;
+      listen.textContent = 'Stop listening';
+      listen.setAttribute('aria-pressed','true');
+      window.speechSynthesis.speak(utterance);
+    } catch { stopReading(); voiceNotice('Read-aloud wasn’t available in this browser.'); }
+  });
+  listen.setAttribute('aria-pressed','false');
+  listen.title = 'Read this Genie reply aloud using your browser';
+  reply.append(listen);
+}
+let recognition;
+function voiceNotice(text) { $('voice-status').textContent = text; }
+$('voice').addEventListener('click', () => {
+  if (recognition) { try { recognition.stop(); } catch {} return; }
+  if (!SpeechRecognition) { voiceNotice('Voice input isn’t available in this browser. You can still type.'); return; }
+  stopReading();
+  const session = new SpeechRecognition();
+  const version = accountVersion;
+  session.lang = 'en-IN';
+  session.continuous = false;
+  session.interimResults = false;
+  session.onresult = event => {
+    if (version !== accountVersion) return;
+    const words = event.results[event.resultIndex]?.[0]?.transcript?.trim();
+    if (!words) return;
+    const draft = [dom.input.value.trim(), words].filter(Boolean).join(' ').slice(0,1200);
+    draftMessage(draft);
+    voiceNotice('Transcript added. Review it, then tap Send.');
+  };
+  session.onerror = event => {
+    if (version !== accountVersion) return;
+    voiceNotice(event.error === 'not-allowed' || event.error === 'service-not-allowed'
+      ? 'Microphone access wasn’t allowed. You can type instead.'
+      : 'Voice input didn’t finish. Try again or type your request.');
+  };
+  session.onend = () => {
+    recognition = null;
+    $('voice').setAttribute('aria-pressed','false');
+    $('voice').setAttribute('aria-label','Dictate a message');
+    if ($('voice-status').textContent.startsWith('Listening')) voiceNotice('No words captured. Try again or type your request.');
+  };
+  try {
+    session.start();
+    recognition = session;
+    $('voice').setAttribute('aria-pressed','true');
+    $('voice').setAttribute('aria-label','Stop dictation');
+    voiceNotice('Listening using your browser’s speech service. Tap the mic again to stop.');
+  } catch { voiceNotice('Couldn’t start voice input. You can still type.'); }
+});
 for (const img of document.querySelectorAll('.discovery-card img')) {
   const failed = () => { img.hidden = true; };
   img.addEventListener('error', failed);
@@ -332,6 +560,9 @@ dom.account.addEventListener('click', async () => {
   if (!profile) { openAuth(); return; }
   try {
     await api('auth/logout', 'POST', {});
+    recognition?.abort();
+    stopReading();
+    voiceNotice('');
     account(null);
     currentOrder = null;
     queuedDraft = '';

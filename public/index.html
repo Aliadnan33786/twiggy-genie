@@ -54,9 +54,12 @@
           <button type="button" data-prompt="Spicy vegetarian food under ₹300 including fees, delivered in 30 minutes.">Spicy veg under ₹300</button>
           <button type="button" data-prompt="Find a Jain dinner under ₹400 including fees.">Jain dinner</button>
           <button type="button" data-prompt="Find something mild with no peanuts.">Mild, no peanuts</button>
+          <button type="button" data-prompt="Show me the cheapest meals including fees">Lowest total</button>
+          <button type="button" data-prompt="Show me the fastest delivery options">Fastest delivery</button>
+          <button type="button" data-prompt="Order my usual">My usual</button>
         </div>
-        <form id="chat-form" class="composer"><label for="message" class="sr-only">Your message</label><input placeholder="What are you craving?" id="message" required maxlength="1200" autocomplete="off"><button type="submit" id="send" class="button primary">Send <span aria-hidden="true"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 12 12 4M5 4h7v7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></form>
-        <p class="privacy-note">Simulated orders. No payment or real delivery.</p>
+        <form id="chat-form" class="composer"><label for="message" class="sr-only">Your message</label><input placeholder="What are you craving?" id="message" required maxlength="1200" autocomplete="off"><button class="button ghost voice-button" id="voice" type="button" aria-label="Dictate a message" title="Dictate a message" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none"><path d="M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0V5Zm-3 5v1a6 6 0 0 0 12 0v-1m-6 7v4m-3 0h6" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/></svg></button><button type="submit" id="send" class="button primary">Send <span aria-hidden="true"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 12 12 4M5 4h7v7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></form>
+        <p id="voice-status" class="voice-status" role="status"></p><p class="privacy-note">Simulated orders. No payment or real delivery.</p>
       </div>
     </section>
     <aside class="side" aria-label="Cart and order">
@@ -66,9 +69,14 @@
         <div id="cart-body" aria-live="polite"><p class="empty">Nothing in your cart yet.</p><p class="cart-empty-note">Once you pick a dish, you’ll see the food, fees, and total here.</p></div>
       </section>
       </div>
-      <section class="card order" id="order-card" hidden>
+      <section class="card order" id="order-card" tabindex="-1" hidden>
         <div class="card-head"><div><p class="eyebrow">SIMULATED DELIVERY</p><h2>Order tracking</h2><p id="order-state" role="status"></p></div><button type="button" class="button ghost" id="refresh-order">Refresh</button></div>
         <ol class="order-progress" id="order-progress" aria-label="Simulated delivery stages"></ol>
+        <div class="order-help" id="tracked-help" hidden><button type="button" class="button ghost" id="tracked-support">Get order help</button></div>
+      </section>
+      <section class="card history" id="order-history" aria-labelledby="history-title" hidden>
+        <div class="card-head"><div><p class="eyebrow">YOUR ACTIVITY</p><h2 id="history-title">Recent orders</h2></div><button type="button" class="button ghost" id="history-refresh" aria-label="Refresh recent orders">Refresh</button></div>
+        <div id="history-list" class="history-list" aria-live="polite"></div>
       </section>
     </aside>
   </div>
@@ -77,6 +85,21 @@
 
 <div class="mobile-dock"><a href="#chat">✦ <span>Genie</span></a><button class="button primary" id="open-cart" type="button" aria-haspopup="dialog">Your cart <span id="dock-cart-total"></span></button></div>
 <dialog class="cart-sheet" id="cart-sheet" aria-label="Cart review"><div class="sheet-top"><span class="sheet-knob" aria-hidden="true"></span><button type="button" class="button ghost" id="close-cart">Close</button></div><div id="cart-sheet-body"></div></dialog>
+
+<dialog id="support" aria-labelledby="support-title">
+  <div class="dialog-head"><div><p class="eyebrow">SIMULATED SUPPORT</p><h2 id="support-title">Get order help</h2></div><button type="button" class="button ghost" id="support-close">Close</button></div>
+  <p class="auth-intro support-intro">Create and track a demo ticket. No merchant is contacted and no refund is issued.</p>
+  <div id="support-case" role="status"></div>
+  <form id="support-form" hidden>
+    <label>What went wrong?
+      <select name="issue_type" required><option value="">Choose an issue</option><option value="missing">An item was missing</option><option value="wrong">I received the wrong item</option><option value="damaged">My order arrived damaged</option><option value="quality">I had a food quality issue</option></select>
+    </label>
+    <label>Tell us more (optional)<textarea name="note" rows="3" maxlength="300" placeholder="For this demo, don’t include personal information."></textarea></label>
+    <button id="support-send" class="button primary" type="submit">Submit demo ticket</button>
+  </form>
+  <p id="support-error" class="error" role="alert"></p>
+  <button id="support-refresh" class="button ghost" type="button" hidden>Refresh ticket status</button>
+</dialog>
 
 <dialog id="auth" aria-labelledby="auth-title">
   <form id="auth-form">

@@ -150,6 +150,25 @@ function swapParts(s) {
   const reversed = s.match(/\b(.+?)\s+ko\s+(.+?)\s+se\s+(?:replace|swap|badal)\b/);
   if (reversed) return { target: dishQuery(reversed[1]), replacement: reversed[2] };
 }
+const orderUuid = /\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b/i;
+function historyIntent(s) {
+  if (/^(?:can you |please )?(?:what(?:'s| is) my usual|show my usual|m[ae]ra usual kya hai)\b/i.test(s)) return 'usual_history';
+  if (/^(?:can you |please )?(?:show (?:me )?(?:my )?(?:orders|order history|past orders|recent orders)|(?:my )?(?:order history|recent orders))\b/i.test(s)) return 'recent_history';
+  if (/^(?:can you |please )?(?:what did i (?:order|get) last time|what was my (?:last|previous) order|show (?:me )?(?:my )?last order|pichli baar (?:kya order kiya|kya mangaya))\b/i.test(s)) return 'history';
+  if (/^(?:can you |please )?(?:(?:order|get|repeat|reorder) (?:me )?(?:my|the) usual|my usual|mera usual|usual wala)(?=\b|$)/i.test(s)) return 'usual';
+  if (/^(?:can you |please )?(?:(?:reorder|repeat)(?: (?:my|the|last|previous|order|same))+|same as last time|order the same (?:again|as last time)|pichl[aei] (?:waala|wala|order) (?:phir se|repeat)|last order (?:repeat|phir se))\b/i.test(s)) return 'repeat';
+}
+function usualOrder(orders) {
+  // Signature does not depend on item order. List order supplies recency for ties.
+  const counts = new Map();
+  for (const order of orders) {
+    const key = JSON.stringify([order.restaurant_id,order.items.map(item=>[item.dish_id ?? item.id,item.quantity]).sort((a,b)=>String(a[0]).localeCompare(String(b[0])))]);
+    const previous = counts.get(key);
+    if (previous) previous.count++;
+    else counts.set(key,{order,count:1});
+  }
+  return Array.from(counts.values()).sort((a,b)=>b.count-a.count)[0];
+}
 function parse(s) {
   const medium = /\bmedium spicy\b/.test(s);
   const mild = /\b(?:not (?:too )?spicy|less spicy|mild|(?:kam|thoda kam) teekh[aoi]|(?:kam|thoda kam) tikh[aoi]|zyada (?:teekha|tikha|spicy) nahi|non spicy)\b/.test(s);
@@ -168,8 +187,12 @@ function parse(s) {
   const replacement = swapParts(s);
   const budget = cashCap(s);
   const maxEta = timeCap(s);
-  let intent = 'unknown';
-  if (/^(?:hi|hello|hey|namaste|howdy)[!?. ]*$/.test(s)) intent = 'clarify';
+  const cheap = /\b(?:cheapest|lowest (?:all[ -]in |total |payable )?(?:price|cost|total)|least expensive|sabse sast[aei])\b/i.test(s);
+  const fast = /\b(?:fastest|quickest|lowest (?:eta|delivery time)|sabse jald[iy]|sabse jaldi aa)\b/i.test(s);
+  const sort = cheap && fast ? 'ambiguous' : cheap ? 'cheapest' : fast ? 'fastest' : undefined;
+  let intent = historyIntent(s) ?? 'unknown';
+  if (intent !== 'unknown') { /* history intents never go to the model */ }
+  else if (/^(?:hi|hello|hey|namaste|howdy)[!?. ]*$/.test(s)) intent = 'clarify';
   else if (/\b(?:track (?:my|the) order|track order|where(?:'s| is) my (?:order|food)|order status|delivery status|(?:order|khana|delivery) (?:kidhar|kahan|kahaan)(?: hai| h)?|order ka status)\b/.test(s)) intent = 'track';
   else if (/\bcancel (?:my |the )?(?:last |latest )?order\b/.test(s)) intent = 'cancel';
   else if (replacement || /\b(?:swap|replace|badal do|badal de)\b/.test(s)) intent = 'swap';
@@ -178,15 +201,15 @@ function parse(s) {
   else if (/\b(?:view|show|check|what(?:'s| is) in)\b.*\bcart\b|^(?:cart|(?:mera )?cart (?:dikha(?:o| do| de)?|batao))\b[!.? ]*$/.test(s)) intent = 'cart';
   else if (/^(?:checkout|check out|preview(?: (?:my |the )?order)?|(?:pehle )?(?:(?:final )?(?:bill|total|price|rate) (?:pehle )?(?:bata(?:o| do| de)?|dikha(?:o| do| de)?|kitna(?: hai)?)|kitna(?: padega| hua| hai))|review(?: (?:my |the )?order)?|(?:pehle )?(?:(?:final )?(?:bill|total|price|rate) (?:pehle )?(?:bata(?:o| do| de)?|dikha(?:o| do| de)?|kitna(?: hai)?)|kitna(?: padega| hua| hai)))[.!? ]*$/.test(s)) intent = 'preview';
   else if (/^(?:haan|han|yes|ok(?:ay)?)[, ]+(?:par|but|lekin)[, ]+(?:pehle )?(?:final )?(?:bill|total|price|rate) (?:pehle )?(?:bata(?:o| do| de)?|dikha(?:o| do| de)?|kitna(?: hai)?)[.!?]*$/i.test(s)) intent = 'preview';
-  else if (dish || cu || dishId || restaurantId || restaurant || budget != null || maxEta || mild || hot || medium || explicitDiet(s) || extraAllergens(s).length || /\b(?:gluten free|light (?:meal|dinner|lunch)|noodles)\b/.test(s)) {
+  else if (dish || cu || dishId || restaurantId || restaurant || sort || budget != null || maxEta || mild || hot || medium || explicitDiet(s) || extraAllergens(s).length || /\b(?:gluten free|light (?:meal|dinner|lunch)|noodles)\b/.test(s)) {
     const browsing = /(?:^|[,.!?]\s*)(?:show|find|list|suggest|recommend|what|anything available)\b/.test(s) || /\b(?:find|show|suggest|recommend) (?:me |us )|\b(?:kuch|koi|options?) (?:accha |achha )?(?:dikh[a-z]*|sujhao|batao|suggest karo)\b|\b(?:kya milega|kya mil sakta hai|kya options hai[n]?|dikha(?:o| do| de)|dh[uou]+nd(?:h)?(?:o| do))\b/.test(s);
-    intent = browsing ? 'search' : 'order';
+    intent = browsing || sort && !/\b(?:order|add|get me|buy|laga do|laga de|chahiye)\b/.test(s) ? 'search' : 'order';
   }
   else if (/\b(?:recommend|suggest|hungry|something|food|meal|dinner|lunch|breakfast|order|namaste|kuch|bhook(?:h)?|khana)\b/.test(s)) intent = 'clarify';
   // A price alone establishes the cap, not permission to select and add a dish.
   if (intent === 'order' && budget != null && !dish && !cu && !dishId && !restaurantId && !restaurant
       && !/\b(?:order|add|get me|get us|buy|i want|i need|anything|something|meal|lunch|dinner|breakfast|chahiye|laga do|laga de|mangwa|kuch)\b/.test(s)) intent = 'clarify';
-  return compact({ intent, query: dish, cuisine: cu, max_price: budget, max_eta: maxEta, quantity, quantity_delta: delta, replacement, restaurant, restaurant_id: restaurantId, dish_id: dishId, diet: explicitDiet(s), allergens: extraAllergens(s), spice_min: hot ? 4 : medium ? 3 : undefined, spice_max: mild ? 2 : medium ? 3 : undefined });
+  return compact({ intent, query: dish, cuisine: cu, max_price: budget, max_eta: maxEta, sort, quantity, quantity_delta: delta, replacement, restaurant, restaurant_id: restaurantId, dish_id: dishId, diet: explicitDiet(s), allergens: extraAllergens(s), spice_min: hot ? 4 : medium ? 3 : undefined, spice_max: mild ? 2 : medium ? 3 : undefined });
 }
 function parseTool(result) {
   let value = result?.structuredContent;
@@ -284,6 +307,7 @@ function scopedPlan(plan, local, profile, state) {
     max_eta: maxEta,
     diet,
     allergens: canonAllergens([...(profile.allergens ?? []), ...extras]),
+    sort: ['cheapest','fastest'].includes(local.sort ?? plan.sort) ? (local.sort ?? plan.sort) : undefined,
     spice_min: local.spice_min ?? number(plan.spice_min, 1, 5),
     spice_max: local.spice_max ?? number(plan.spice_max, 1, 5),
     quantity: local.quantity ?? number(plan.quantity, 1, 50) ?? 1,
@@ -384,7 +408,7 @@ export async function chat({ token, profile = {}, message, baseUrl, mcpTransport
   const s = normalize(text);
   const hinglish = looksHinglish.test(s);
   const ask = (reply = 'What sounds good: a cuisine, a dish, or a total budget including fees?') => out('clarify', reply);
-  const preview = async () => {
+  const preview = async (intro = '') => {
     if (!cart.items?.length) return out('refuse', 'Your cart is empty. Tell me what you’d like to order first.');
     const restrictions = state.constraints ?? {};
     const p = await tool('preview_order', compact({
@@ -399,12 +423,12 @@ export async function chat({ token, profile = {}, message, baseUrl, mcpTransport
     const etaLabel = Number.isFinite(Number(eta)) && Number(eta) > 0
       ? ` Estimated delivery: ${eta} min${cart.eta_basis === 'city_center_estimate' ? ' using the city centre' : ''}.`
       : '';
-    return out('preview', `Cart preview: ${cartText(cart)}${etaLabel}${Number(total) > 2000 ? ' This is above ₹2,000, so I’ll ask for a second confirmation.' : ''} Reply “yes”${hinglish ? ' or “haan”' : ''} to continue.`, { preview: pendingLabel(p) });
+    return out('preview', `${intro}Cart preview: ${cartText(cart)}${etaLabel}${Number(total) > 2000 ? ' This is above ₹2,000, so I’ll ask for a second confirmation.' : ''} Reply “yes”${hinglish ? ' or “haan”' : ''} to continue.`, { preview: pendingLabel(p) });
   };
   const optionFilters = (plan, opts = {}, replaceItem) => compact({
     query: plan.query, cuisine: plan.cuisine, restaurant_id: plan.restaurant_id, restaurant_name: plan.restaurant,
     budget: plan.max_price, max_eta: plan.max_eta, min_spice: plan.spice_min, max_spice: plan.spice_max,
-    diet: plan.diet, exclude_allergens: plan.allergens, quantity: plan.quantity, limit: plan.dish_id ? 75 : undefined,
+    diet: plan.diet, exclude_allergens: plan.allergens, quantity: plan.quantity, sort: plan.sort, limit: plan.dish_id || plan.sort ? 75 : undefined,
     append_to_cart: cart.items?.length && !replaceItem ? true : undefined,
     replace_dish_id: replaceItem ? (replaceItem.dish_id ?? replaceItem.id) : undefined,
     ...opts,
@@ -426,7 +450,10 @@ export async function chat({ token, profile = {}, message, baseUrl, mcpTransport
     return chooseDish(dishes, { ...filter, spice_min: filter.min_spice, spice_max: filter.max_spice, allergens: filter.exclude_allergens, dish_id: plan.dish_id, exclude })
       .map((d) => ({ ...d, quoted_total: projectedTotal(d, cart, replaceItem), quoted_eta: projectedEta(d, cart, replaceItem) }))
       .filter((d) => d.quoted_total != null && (maxTotal == null || d.quoted_total <= maxTotal))
-      .filter((d) => filter.max_eta == null || d.quoted_eta != null && d.quoted_eta <= filter.max_eta);
+      .filter((d) => filter.max_eta == null || d.quoted_eta != null && d.quoted_eta <= filter.max_eta)
+      .sort((a,b) => filter.sort === 'cheapest' ? a.quoted_total-b.quoted_total ||
+        (a.quoted_eta ?? Infinity)-(b.quoted_eta ?? Infinity) : filter.sort === 'fastest' ?
+        (a.quoted_eta ?? Infinity)-(b.quoted_eta ?? Infinity) || a.quoted_total-b.quoted_total : 0);
   };
   const tradeoffs = async (plan, { exclude, replaceItem } = {}) => {
     const hasCart = !!cart.items?.length;
@@ -520,10 +547,51 @@ export async function chat({ token, profile = {}, message, baseUrl, mcpTransport
       filters.dish_id = plan.dish_id;
       filters.restaurant_id = plan.restaurant_id;
     }
-    if (filters.max_price != null && filters.max_price < 1 && ['order', 'search', 'preview', 'quantity', 'swap'].includes(plan.intent)) {
+    if (filters.max_price != null && filters.max_price < 1 && ['order', 'search', 'preview', 'quantity', 'swap', 'repeat', 'usual'].includes(plan.intent)) {
       return out('refuse', `Nothing fits your ${rupees(filters.max_price)} total budget, including fees. I left your cart unchanged.`);
     }
     const financialArgs = compact({ budget: filters.max_price, max_eta: filters.max_eta, diet: filters.diet, exclude_allergens: filters.allergens });
+    if (['repeat','usual','history','usual_history','recent_history'].includes(plan.intent)) {
+      const recent = plan.intent === 'recent_history';
+      const readOnly = recent || plan.intent === 'history' || plan.intent === 'usual_history';
+      const usual = plan.intent === 'usual' || plan.intent === 'usual_history';
+      if (!readOnly && cart.items?.length) return ask('You already have items in your cart. Empty it before repeating an order. I haven’t changed anything.');
+      if (!readOnly && (local.quantity != null || local.quantity_delta != null || /\b(?:replace|swap|double|halve|leave out|remove|make it|vegan)\b/i.test(s))) {
+        return ask('I can repeat the exact basket first, then help you edit it before checkout. Which past order should I use?');
+      }
+      const id = orderUuid.exec(s)?.[0];
+      let past, matchedUsual, recentOrders;
+      if (id) {
+        past = (await tool('track_order',{order_id:id})).order;
+      } else {
+        if (plan.intent === 'repeat' && /^repeat order\s+(?!from\b|under\b|within\b|again\b|please\b|for\b|below\b|no\b)\S/i.test(s)) {
+          return ask('Which order should I repeat? Use its order ID or say “repeat my last order”.');
+        }
+        const result = await tool('list_orders',{limit:30});
+        const orders = (result.orders ?? []).filter(order=>(readOnly && !usual || order.status !== 'CANCELLED') && order.items?.length)
+          .filter(order => local.restaurant_id ? order.restaurant_id === local.restaurant_id :
+            !local.restaurant || (order.restaurant_name ?? '').toLowerCase().includes(local.restaurant));
+        if (recent) recentOrders = orders.slice(0,3);
+        matchedUsual = usual ? usualOrder(orders) : undefined;
+        past = matchedUsual?.order ?? orders[0];
+      }
+      if (!past || !readOnly && past.status === 'CANCELLED') return out('refuse', local.restaurant ?
+        'I couldn’t find an eligible order from that restaurant in your history.' : 'There are no eligible past orders on this account yet.');
+      if (readOnly) {
+        const summary = order => `${order.items.map(item=>`${item.quantity} × ${item.name}`).join(', ')} from ${order.restaurant_name} (${rupees(order.total)}${order.status === 'CANCELLED' ? ', cancelled' : ''})`;
+        if (recent && recentOrders?.length) return out('history', `Recent simulated orders:\n${recentOrders.map(order=>'- '+summary(order)).join('\n')}\nYour cart hasn’t changed.`);
+        const noUsual = usual && !(matchedUsual?.count > 1);
+        const heading = noUsual ? 'You haven’t repeated a basket yet. Your last order was' :
+          usual ? `Your usual, ordered ${matchedUsual.count} times in recent history, is` : 'Your last order was';
+        return out('history', `${heading} ${summary(past)}. Your cart hasn’t changed.`);
+      }
+      await tool('repeat_order',{order_id:past.id ?? past.order_id,...financialArgs});
+      const fallback = usual && !(matchedUsual?.count > 1)
+        ? 'No repeated basket yet, so I used your last eligible order. ' : '';
+      const origin = usual && matchedUsual?.count > 1 ? 'I rebuilt your usual' : 'I rebuilt that order';
+      return await preview(`${fallback}${origin} from ${past.restaurant_name} at current prices. `);
+    }
+    if (local.sort === 'ambiguous' && ['order','search'].includes(plan.intent)) return ask('Should I sort by lowest total or fastest delivery? I’ll keep your other limits.');
     if (plan.intent === 'cart') return out('cart', cartText(cart));
     if (plan.intent === 'preview') return await preview();
     if (plan.intent === 'track' || plan.intent === 'cancel') {
@@ -580,7 +648,7 @@ export async function chat({ token, profile = {}, message, baseUrl, mcpTransport
     }
     const restaurantId = filters.restaurant_id ?? cart.restaurant_id ?? items[0]?.restaurant_id;
     filters.restaurant_id = restaurantId;
-    if (!filters.query && !filters.cuisine && !filters.dish_id && !filters.restaurant_id && !filters.restaurant && !filters.max_eta && !local.max_price && !filters.spice_min && !filters.spice_max && !local.diet && !(local.allergens?.length)) return ask();
+    if (!filters.query && !filters.cuisine && !filters.dish_id && !filters.restaurant_id && !filters.restaurant && !filters.sort && !filters.max_eta && !local.max_price && !filters.spice_min && !filters.spice_max && !local.diet && !(local.allergens?.length)) return ask();
     const search = optionFilters(filters);
     const options = await findOptions(filters, search);
     if (!options.length) {
@@ -599,14 +667,15 @@ export async function chat({ token, profile = {}, message, baseUrl, mcpTransport
         veg_type: d.veg_type, spice_level: d.spice_level,
         quantity: filters.quantity ?? 1,
       }));
-      return out('alternative', `Here are the matching dishes:\n${picks.map((d, i) => `${i + 1}. ${describe(d, !!cart.items?.length)}`).join('\n')}\nTell me an option number to add it. I haven’t changed your cart.`, { suggestions });
+      const heading = filters.sort === 'cheapest' ? 'Lowest totals with fees:' : filters.sort === 'fastest' ? 'Fastest estimated deliveries:' : 'Here are the matching dishes:';
+      return out('alternative', `${heading}\n${picks.map((d, i) => `${i + 1}. ${describe(d, !!cart.items?.length)}`).join('\n')}\nTell me an option number to add it. I haven’t changed your cart.`, { suggestions });
     }
     await tool('add_to_cart', { dish_id: options[0].id, quantity: filters.quantity, ...financialArgs });
     return await preview();
   } catch (error) {
     if (trace.some((x) => x.name === 'place_order')) return out('refuse', 'I couldn’t verify that checkout. Check your order history before trying again.');
     const toolError = trace.at(-1)?.status === 'error';
-    const important = toolError && /\b(?:budget|allergen|diet|closed|expired|empty|cart|unavailable|invalid|spice|restaurant)\b/i.test(error?.message ?? '');
+    const important = toolError && /\b(?:budget|allergen|diet|closed|expired|empty|cart|unavailable|invalid|spice|restaurant|order not found|eligible past order|past basket|limit)\b/i.test(error?.message ?? '');
     return out('refuse', important ? error.message : 'I couldn’t complete that request. Your order was not placed by this turn.');
   } finally {
     try { await client.close(); } catch { /* nothing to close after connection failure */ }

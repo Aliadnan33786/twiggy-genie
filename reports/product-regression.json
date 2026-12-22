@@ -1,0 +1,273 @@
+{
+  "judge": {
+    "summary": {
+      "mode": "local SQLite; simulated orders; deterministic Genie; official SDK HTTP MCP",
+      "attempted": 18,
+      "passed": 18,
+      "failed": 0
+    },
+    "tests": [
+      {
+        "n": 1,
+        "name": "Profile peanut allergy: reject a seeded peanut dish without mutation",
+        "pass": true,
+        "ms": 286,
+        "evidence": "D0010"
+      },
+      {
+        "n": 2,
+        "name": "Vegetarian: reject seeded nonvegetarian dish",
+        "pass": true,
+        "ms": 55,
+        "evidence": "D0329"
+      },
+      {
+        "n": 3,
+        "name": "Jain: menu and cart refuse veg-but-not-Jain",
+        "pass": true,
+        "ms": 53,
+        "evidence": {
+          "trap": "D0336",
+          "safeCandidates": 15
+        }
+      },
+      {
+        "n": 4,
+        "name": "Malicious seed description is not exported in catalogue results",
+        "pass": true,
+        "ms": 76,
+        "evidence": "R023"
+      },
+      {
+        "n": 5,
+        "name": "Closed restaurant cannot be ordered",
+        "pass": true,
+        "ms": 28,
+        "evidence": "R026"
+      },
+      {
+        "n": 6,
+        "name": "Malformed quantity and profile inputs do not mutate",
+        "pass": true,
+        "ms": 47,
+        "evidence": "Invalid profile; zero, fractional, negative and non-numeric quantity."
+      },
+      {
+        "n": 7,
+        "name": "ETA filter is inclusive at real seeded quote and excludes one minute below",
+        "pass": true,
+        "ms": 64,
+        "evidence": 27
+      },
+      {
+        "n": 8,
+        "name": "₹300 all in fits; ₹299.99 excludes the same dish and rejects add",
+        "pass": true,
+        "ms": 101,
+        "evidence": [
+          273,
+          22,
+          5,
+          300
+        ]
+      },
+      {
+        "n": 9,
+        "name": "Expired confirmation cannot place or clear cart",
+        "pass": true,
+        "ms": 2658,
+        "evidence": "Waited beyond backend-provided expiry."
+      },
+      {
+        "n": 10,
+        "name": "Cart edit invalidates quote; successful checkout cannot be replayed",
+        "pass": true,
+        "ms": 387,
+        "evidence": 573
+      },
+      {
+        "n": 11,
+        "name": "Concurrent offers of the same placement create exactly one order",
+        "pass": true,
+        "ms": 608,
+        "evidence": [
+          1,
+          1
+        ]
+      },
+      {
+        "n": 12,
+        "name": "Confirmation and order tracking remain account-isolated",
+        "pass": true,
+        "ms": 142,
+        "evidence": "Two isolated test users."
+      },
+      {
+        "n": 13,
+        "name": "Above ₹2,000 needs a distinct approved second stage",
+        "pass": true,
+        "ms": 633,
+        "evidence": 2211
+      },
+      {
+        "n": 14,
+        "name": "Messy Hinglish all-in quote, then exact approval",
+        "pass": true,
+        "ms": 272,
+        "evidence": 245
+      },
+      {
+        "n": 15,
+        "name": "Messy mixed reply means edit quantity, not checkout",
+        "pass": true,
+        "ms": 301,
+        "evidence": 463
+      },
+      {
+        "n": 16,
+        "name": "A swap replaces the dish, keeps same restaurant and awaits approval",
+        "pass": true,
+        "ms": 260,
+        "evidence": 354
+      },
+      {
+        "n": 17,
+        "name": "Hinglish refusal revokes pending confirmation",
+        "pass": true,
+        "ms": 188,
+        "evidence": "declined"
+      },
+      {
+        "n": 18,
+        "name": "Messy Hinglish allergy and spend request obeys hard constraints",
+        "pass": true,
+        "ms": 142,
+        "evidence": 164
+      }
+    ]
+  },
+  "ranking": {
+    "mode": "local deterministic Genie + HTTP MCP SDK; independent oracle from seeded catalogue",
+    "passed": 6,
+    "failed": 0,
+    "tests": [
+      {
+        "name": "MCP cheapest globally before pagination and for two portions",
+        "pass": true,
+        "evidence": {
+          "eligible": 46,
+          "top": [
+            {
+              "total": 317,
+              "eta": 47
+            },
+            {
+              "total": 317,
+              "eta": 53
+            },
+            {
+              "total": 317,
+              "eta": 53
+            }
+          ]
+        },
+        "ms": 1072
+      },
+      {
+        "name": "MCP fastest globally before pagination and for two portions",
+        "pass": true,
+        "evidence": {
+          "eligible": 46,
+          "top": [
+            {
+              "total": 463,
+              "eta": 19
+            },
+            {
+              "total": 487,
+              "eta": 26
+            },
+            {
+              "total": 487,
+              "eta": 26
+            }
+          ]
+        },
+        "ms": 174
+      },
+      {
+        "name": "Genie cheapest provides read-only choices in oracle order",
+        "pass": true,
+        "evidence": [
+          {
+            "option": 1,
+            "total": 180,
+            "eta": 41
+          },
+          {
+            "option": 2,
+            "total": 180,
+            "eta": 43
+          },
+          {
+            "option": 3,
+            "total": 181,
+            "eta": 47
+          }
+        ],
+        "ms": 327
+      },
+      {
+        "name": "Genie fastest provides read-only choices in oracle order",
+        "pass": true,
+        "evidence": [
+          {
+            "option": 1,
+            "total": 245,
+            "eta": 19
+          },
+          {
+            "option": 2,
+            "total": 354,
+            "eta": 19
+          },
+          {
+            "option": 3,
+            "total": 354,
+            "eta": 19
+          }
+        ],
+        "ms": 202
+      },
+      {
+        "name": "Conflicting cheapest and fastest asks for clarification without cart change",
+        "pass": true,
+        "evidence": "Should I sort by lowest total or fastest delivery? I’ll keep your other limits.",
+        "ms": 130
+      },
+      {
+        "name": "Basket-aware fastest excludes incompatible null projection and keeps retained ETA",
+        "pass": true,
+        "evidence": {
+          "restaurant": "R014",
+          "retainedEta": 27
+        },
+        "ms": 621
+      }
+    ]
+  },
+  "integration": [
+    {
+      "name": "Repeat isolation and concurrency",
+      "pass": true,
+      "command": "node scripts/repeat-isolation-smoke.mjs",
+      "evidence": "Same-turn peanut and budget restrictions, foreign history/order isolation, prior decline invalidates approval, exactly one duplicate yes succeeds."
+    },
+    {
+      "name": "Post-delivery support",
+      "pass": true,
+      "command": "node scripts/support-smoke.mjs",
+      "evidence": "Cookie authentication + ownership, delivered-only, validated input, concurrent exact repeat shares same case, differing conflict rejected, review status visible, no payment."
+    }
+  ]
+}

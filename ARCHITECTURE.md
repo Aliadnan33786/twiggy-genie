@@ -44,3 +44,27 @@ version and the fee breakdown. A real user must explicitly clear an existing
 budget constraint; if no result matches, Genie leaves the cart alone and may
 show labeled tradeoffs. There are no coupons, real payments or claims about
 real delivery charges.
+
+## History, ranking and support extensions
+
+`list_orders` is account-scoped and read-only. `repeat_order` restores only
+historic dish IDs and quantities into an empty cart; catalogue, availability,
+constraints, ETA and total are checked in the same commerce transaction before
+mutation. Recent-history basket signatures count identical restaurant/items
+for the "usual" flow; tied frequencies prefer recency. The repeat path calls
+the same MCP preview and explicit confirmation logic. Ranking is performed
+before pagination across eligible dishes, using the same all-in quote and
+projected basket ETA as commerce, never an advertised item-only price.
+
+Post-delivery support is separate from checkout, behind authenticated
+`GET/POST /api/orders/:id/support`. A per-user persistent case map references an
+owned delivered order; the existing user state transaction serializes duplicate
+submissions. The API has validated issue enums and bounded note length. Derived
+review stages use timestamps (no process-local timers); the simulator makes no
+payment or refund. Case notes are not exposed via order history or sent to the
+Genie model. In production a separate support/ticket service, evidence
+retention policy and human escalation would be needed.
+
+Browser voice controls are optional and never bypass the ordinary message
+submission or checkout approval. Browser recognition availability and accuracy
+vary; speech input is reviewed before sending.

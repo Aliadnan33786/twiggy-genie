@@ -195,3 +195,48 @@ reapproving the cart, and order tracking. No browser JavaScript errors were
 observed. A public production request separately returned three real ₹288
 all-in recommendations, selected one into a preview, and placed it only after
 explicit yes. No actual orders, payments or chargeable transactions occurred.
+
+## Research-driven product features (December 23)
+
+See [PRODUCT.md](PRODUCT.md) for customer pain points, competitor inspiration
+(Caviar, DoorDash, Uber Eats, Swiggy and Zomato), sustainable value for restaurant
+partners and Twiggy, and evidence-backed feature scope.
+
+- **Lowest total / fastest delivery:** explicit ranking over the full eligible
+  catalogue using current all-in quote or estimated arrival; hard constraints
+  take priority. In chat these are browse-only unless an explicit order request
+  is made. If the user asks for both incompatible optimization goals, Genie asks
+  which matters most.
+- **Recent orders / My usual:** authenticated history and typed MCP
+  `list_orders` and `repeat_order` tools; repeated basket frequency, latest
+  eligible fallback, and current price, profile, restriction and availability
+  validation. Genie previews, then waits for approval. Existing carts are not
+  overwritten. A repeat never places an order directly.
+- **Order help:** authenticated delivery-only support cases, one case per order,
+  identical retries return the same case, conflicting duplicates are refused.
+  Track a simulated review using the ticket ID. No merchant contact, AI photo
+  diagnosis, actual refunds or payments.
+- **Voice:** optional browser speech recognition for dictation and speech
+  synthesis for reading replies aloud, where supported. Review the draft before
+  sending. No automatic sending/listening or extra inference provider required;
+  browser speech services may process audio. Typing remains available.
+
+```sh
+node scripts/repeat-smoke.mjs
+node scripts/repeat-isolation-smoke.mjs
+node scripts/ranking-smoke.mjs
+node scripts/support-smoke.mjs
+node scripts/judge-stress.mjs --report=/tmp/twiggy-judge.json
+```
+
+Independent integration QA checked historical-order ownership, foreign order
+refusal, stricter new allergy and budget restrictions, no mutation when a
+cart is occupied, decline/reapproval and concurrent repeat confirmation.
+Support testing checked delivered-only eligibility, authentication, owner
+isolation, duplicate idempotency, conflict refusal and all review stages.
+Ranking tests independently calculate prices and ETA from the supplied dataset
+rather than assuming the first page contains the global minima. Local Chromium
+verified actual mobile/desktop ordering, safe repeat preview, and creation and
+refresh of a delivered-order support ticket. See test output for details.
+Nutrition estimates and real refunds are deliberately not invented from the
+seed catalogue.

@@ -9,6 +9,7 @@ import {authenticate,createUser,login,revokeToken,cities,withChat} from './src/s
 import {execute,CommerceError} from './src/commerce.js';
 import {chat} from './src/genie.js';
 import {inputSchema,outputSchema,parseRestaurantQuery} from './src/mcp-schemas.js';
+import {createOrderSupport,getOrderSupport,SupportError} from './src/support.js';
 
 const app=express();
 app.disable('x-powered-by');
@@ -79,6 +80,8 @@ view_cart:'Inspect the current cart and payable total.',
 preview_order:'Get an expiring checkout confirmation for the current cart. Does not place the order.',
 place_order:'Place only after user approval using confirmation_id; another approval is required above ₹2,000.',
 track_order:'Read the simulated order status using order_id.',
+list_orders:'Read this authenticated user’s order history, newest first.',
+repeat_order:'Put a previous order into an empty cart at current prices, with current restrictions. Does not preview or place the order.',
 cancel_order:'Cancel an eligible order using order_id.',
 };
 // Both external HTTP clients and Genie use the same authenticated MCP tool server.
@@ -113,7 +116,25 @@ app.get('/api/restaurants',async(req,res)=>{const x=await user(req,res);if(!x)re
  res.json(await execute(x.id,'search_restaurants',args));
 });
 app.get('/api/restaurants/:id/menu',async(req,res)=>{const x=await user(req,res);if(x)res.json(await execute(x.id,'get_menu',{restaurant_id:req.params.id}));});
+app.get('/api/orders',async(req,res)=>{
+  const x=await user(req,res);if(!x)return;
+  const raw=req.query.limit;
+  const args=inputSchema('list_orders').parse(raw===undefined?{}:{limit:typeof raw==='string'&&/^\d+$/.test(raw)?Number(raw):raw});
+  res.json(await execute(x.id,'list_orders',args));
+});
 app.get('/api/orders/:id',async(req,res)=>{const x=await user(req,res);if(x){const y=await execute(x.id,'track_order',{order_id:req.params.id});res.json(y?.order?y:{order:y});}});
+app.get('/api/orders/:id/support',async(req,res)=>{
+  const x=await user(req,res);if(!x)return;
+  try { res.json(await getOrderSupport(x.id,req.params.id)); }
+  catch(e){ if(e instanceof SupportError)return jsonError(res,e.status,e.message);throw e; }
+});
+app.post('/api/orders/:id/support',limit('support',30),async(req,res)=>{
+  const x=await user(req,res);if(!x)return;
+  try {
+    const {created,...payload}=await createOrderSupport(x.id,req.params.id,req.body);
+    res.status(created?201:200).json(payload);
+  } catch(e){ if(e instanceof SupportError)return jsonError(res,e.status,e.message);throw e; }
+});
 app.post('/api/chat',async(req,res)=>{
   const x=await user(req,res);if(!x)return;
   const {message}=z.object({message:z.string().trim().min(1).max(1500)}).parse(req.body);

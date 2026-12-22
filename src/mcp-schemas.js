@@ -18,6 +18,7 @@ const dish = z.object({
 });
 const candidate = dish.merge(quote).extend({
   quantity:z.number().int().positive(), estimated_cart_total:money.nullable(),
+  estimated_cart_eta_minutes:minutes.nullable().optional(),
   estimated_replacement_total:money.nullable().optional(),
 });
 const restaurant = z.object({
@@ -54,6 +55,7 @@ const outputs = {
   add_to_cart:cart, update_cart:cart, view_cart:cart,
   preview_order:preview, place_order:z.union([placed,preview]),
   track_order:orderResult, cancel_order:orderResult,
+  list_orders:z.object({orders:z.array(order)}), repeat_order:z.object({cart}),
 };
 export function outputSchema(name) {
   if (!outputs[name]) throw new Error(`Missing MCP output schema: ${name}`);
@@ -97,6 +99,7 @@ const searchInput = {
   ...names(spice,spiceKeys),
   ...names(rating,ratingKeys),
   ...names(count,'quantity,qty'),
+  sort:z.enum(['cheapest','fastest']).optional(),
   limit:z.number().int().min(1).max(75).optional(),
 };
 const cartMutation = {
@@ -116,6 +119,8 @@ const inputShapes = {
   preview_order:restrictions,
   place_order:names(inputId,'confirmation_id,confirmationId'),
   track_order:orderInput,
+  list_orders:{limit:z.number().int().min(1).max(30).optional()},
+  repeat_order:{...orderInput,...restrictions,...names(positiveBudget,'max_price,maxPrice')},
   cancel_order:orderInput,
 };
 const inputs = Object.fromEntries(Object.entries(inputShapes).map(([name, shape])=>[name,z.object(shape).strict()]));

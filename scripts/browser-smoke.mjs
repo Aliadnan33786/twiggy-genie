@@ -28,6 +28,24 @@ try {
  await page.getByText('No order placed. Your cart is still here.').waitFor();
  assert.equal(await page.locator('#order-card').isVisible(),false);
  await page.locator('#message').fill('preview order');await page.locator('#send').click();await page.locator('.review-link').nth(1).waitFor();await page.locator('#open-cart').click();await page.locator('#cart-sheet[open] .confirmation-actions').waitFor();await page.getByRole('button',{name:'Place demo order'}).click();
- await page.locator('#order-card').waitFor();assert.match(await page.locator('#order-card').innerText(),/Placed/i);assert.deepEqual(errors,[]);
- console.log(JSON.stringify({desktop,mobile,categoryDraft:true,signUp:true,realRecommendation:true,reviewCheckout:true,declineAndReapprove:true,tracking:true,browserErrors:errors}));
+ await page.locator('#order-card').waitFor();assert.match(await page.locator('#order-card').innerText(),/Placed/i);
+ await page.locator('#history-list .history-card').first().waitFor();
+ await page.getByRole('button',{name:'Repeat order'}).first().click();
+ assert.match(await page.inputValue('#message'),/^repeat order [0-9a-f-]+$/i);
+ assert.equal(await page.locator('#history-list .history-card').count(),1);
+ await page.locator('#send').click();
+ await page.locator('.review-link').nth(2).waitFor();
+ assert.equal(await page.locator('#history-list .history-card').count(),1);
+ await page.locator('#tracked-support').waitFor({timeout:55000});
+ await page.locator('#tracked-support').click();
+ await page.locator('#support-form').waitFor();
+ await page.locator('#support-form select').selectOption('missing');
+ await page.locator('#support-form textarea').fill('One fictional dish was missing.');
+ await page.locator('#support-send').click();
+ await page.locator('#support-case .support-receipt').waitFor();
+ assert.match(await page.locator('#support-case').innerText(),/Received.*Demo ticket/s);
+ await page.locator('#support-refresh').click();
+ assert.match(await page.locator('#support').innerText(),/No merchant is contacted and no refund is issued/);
+ assert.deepEqual(errors,[]);
+ console.log(JSON.stringify({desktop,mobile,categoryDraft:true,signUp:true,realRecommendation:true,reviewCheckout:true,declineAndReapprove:true,tracking:true,reorderDraftAndPreview:true,simulatedSupport:true,browserErrors:errors}));
 } finally {await browser?.close();server.kill(); await new Promise(r=>setTimeout(r,200));try{rmSync(root,{recursive:true,force:true})}catch{}}
