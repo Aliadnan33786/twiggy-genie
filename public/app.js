@@ -144,7 +144,7 @@ function recommendationCards(parent, suggestions) {
     details.append(el('span', 'rec-price', currency(item.total) + ' incl. fees'));
     if (isNumber(item.eta_minutes)) details.append(el('span', null, item.eta_minutes + ' min'));
     if (Number(item.quantity) > 1) details.append(el('span', null, 'Qty ' + Number(item.quantity)));
-    button.append(details, el('span', 'rec-arrow', 'Preview option ↗'));
+    button.append(details, el('span', 'rec-arrow', 'Preview option'));
     button.addEventListener('click', () => {
       if (button.disabled || dom.send.disabled || version !== accountVersion) return;
       void submitChat(String(item.option));
