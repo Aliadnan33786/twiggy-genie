@@ -23,7 +23,7 @@ const clients = [];
 
 try {
   // Never uses external DB, provider, or Vercel settings.
-  for (const key of ['DATABASE_URL','LLM_API_KEY','LLM_MODEL','VERCEL','VERCEL_URL']) delete process.env[key];
+  for (const key of ['DATABASE_URL','LLM_API_KEY','GROQ_API_KEY','LLM_MODEL','VERCEL','VERCEL_URL']) delete process.env[key];
   process.env.TWIGGY_DB_PATH=join(temp,'judge.sqlite');
   process.env.TWIGGY_CONFIRM_TTL_MS='2500';
   process.env.NODE_ENV='test';
