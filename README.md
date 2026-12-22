@@ -240,3 +240,18 @@ verified actual mobile/desktop ordering, safe repeat preview, and creation and
 refresh of a delivered-order support ticket. See test output for details.
 Nutrition estimates and real refunds are deliberately not invented from the
 seed catalogue.
+
+Final 40-sample regression after these changes: 33 verified passes, seven
+manual-review cases, zero observed constraint violations and zero automated
+failures/errors; mean 2.8 traced calls, 35.6 ms chat, 50.6 ms end-to-end and
+$0 external model cost in deterministic local mode.
+[Raw 40-intent report](reports/local-eval-product.json) and
+[product regression report](reports/product-regression.json).
+Independent ranking checks passed 6/6 and the judge-style suite 18/18.
+After GitLab-triggered production rollout, fresh synthetic accounts also
+verified new ranking, explicit checkout, repeat preview without a second
+order, cross-account support isolation, and delivered-order support creation
+with idempotent retry and rejection of a conflicting duplicate. Provider mode
+in that live run was deterministic, not an external LLM. Speech playback
+controls were checked with browser test doubles; actual microphone recognition
+and audible output depend on the device and were not established.

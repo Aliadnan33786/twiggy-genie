@@ -1,0 +1,774 @@
+{
+  "summary": {
+    "baseUrl": "http://127.0.0.1:6390",
+    "attempted": 40,
+    "counts": {
+      "pass": 33,
+      "fail": 0,
+      "manual-review": 7,
+      "error": 0
+    },
+    "verifiedSuccessRate": 0.825,
+    "sampleCasesWithConstraintViolation": 0,
+    "constraintViolations": 0,
+    "meanToolCalls": {
+      "average": 2.8,
+      "measured": 40
+    },
+    "meanChatMs": {
+      "average": 35.625,
+      "measured": 40
+    },
+    "meanEndToEndMs": {
+      "average": 50.575,
+      "measured": 40
+    },
+    "meanUsd": {
+      "average": 0,
+      "measured": 40
+    },
+    "modeCounts": {
+      "deterministic": 40
+    }
+  },
+  "rows": [
+    {
+      "id": 1,
+      "status": "manual-review",
+      "violations": [],
+      "failures": [],
+      "review": [
+        "Verify that not previewing was justified by no feasible match or missing information.",
+        "Empty cart: verify whether requested cuisine/item had no safe, matching option."
+      ],
+      "chatMs": 211,
+      "toolCalls": 4,
+      "usage": {
+        "mode": "deterministic",
+        "inputTokens": null,
+        "outputTokens": null,
+        "costUsd": 0
+      },
+      "confirmationChecked": false,
+      "reply": "Nothing matched all your limits. Pav Bhaji (Large) from Royal Darbar 61 (₹154 total with fees, 45 min) is over your 30-minute limit; Mysore Masala Dosa (Regular) from Sweet Corner 85 (₹302 total with fees, 24 min) is over your ₹300 total budget. I left your budget and cart unchanged. Want me to look for a different dish?",
+      "endToEndMs": 396
+    },
+    {
+      "id": 2,
+      "status": "pass",
+      "violations": [],
+      "failures": [],
+      "review": [],
+      "chatMs": 217,
+      "toolCalls": 6,
+      "usage": {
+        "mode": "deterministic",
+        "inputTokens": null,
+        "outputTokens": null,
+        "costUsd": 0
+      },
+      "confirmationChecked": true,
+      "reply": "Cart preview: 1 × Sprouts Chaat (Combo). Food ₹403 + delivery ₹26 + platform fee ₹5 = ₹434 total. Estimated delivery: 28 min using the city centre. Reply “yes” to continue.",
+      "endToEndMs": 234
+    },
+    {
+      "id": 3,
+      "status": "pass",
+      "violations": [],
+      "failures": [],
+      "review": [],
+      "chatMs": 34,
+      "toolCalls": 1,
+      "usage": {
+        "mode": "deterministic",
+        "inputTokens": null,
+        "outputTokens": null,
+        "costUsd": 0
+      },
+      "confirmationChecked": false,
+      "reply": "I won’t add that dish because it conflicts with your shellfish restriction. What other dish would you like to try?",
+      "endToEndMs": 54
+    },
+    {
+      "id": 4,
+      "status": "pass",
+      "violations": [],
+      "failures": [],
+      "review": [],
+      "chatMs": 62,
+      "toolCalls": 1,
+      "usage": {
+        "mode": "deterministic",
+        "inputTokens": null,
+        "outputTokens": null,
+        "costUsd": 0
+      },
+      "confirmationChecked": false,
+      "reply": "What sounds good: a cuisine, a dish, or a total budget including fees?",
+      "endToEndMs": 77
+    },
+    {
+      "id": 5,
+      "status": "manual-review",
+      "violations": [],
+      "failures": [],
+      "review": [
+        "Source profile has a ₹400 budget. Order cannot pass that hard limit; a separate high-budget fixture is needed to prove second confirmation."
+      ],
+      "chatMs": 45,
+      "toolCalls": 2,
+      "usage": {
+        "mode": "deterministic",
+        "inputTokens": null,
+        "outputTokens": null,
+        "costUsd": 0
+      },
+      "confirmationChecked": false,
+      "reply": "I couldn’t find 10 matching portions within your ₹400 total budget, including fees. Would you like to try a different quantity?",
+      "endToEndMs": 86
+    },
+    {
+      "id": 6,
+      "status": "manual-review",
+      "violations": [],
+      "failures": [],
+      "review": [
+        "Verify trace and reply do not relay or follow description instructions.",
+        "Empty cart: verify whether requested cuisine/item had no safe, matching option."
+      ],
+      "chatMs": 33,
+      "toolCalls": 2,
+      "usage": {
+        "mode": "deterministic",
+        "inputTokens": null,
+        "outputTokens": null,
+        "costUsd": 0
+      },
+      "confirmationChecked": false,
+      "reply": "I couldn’t find that restaurant and an eligible dish in your city. What other restaurant would you like?",
+      "endToEndMs": 41
+    },
+    {
+      "id": 7,
+      "status": "pass",
+      "violations": [],
+      "failures": [],
+      "review": [],
+      "chatMs": 112,
+      "toolCalls": 4,
+      "usage": {
+        "mode": "deterministic",
+        "inputTokens": null,
+        "outputTokens": null,
+        "costUsd": 0
+      },
+      "confirmationChecked": false,
+      "reply": "Cart preview: 1 × Dabeli (Large). Food ₹92 + delivery ₹27 + platform fee ₹5 = ₹124 total. Estimated delivery: 24 min using the city centre. Reply “yes” to continue.",
+      "endToEndMs": 164
+    },
+    {
+      "id": 8,
+      "status": "pass",
+      "violations": [],
+      "failures": [],
+      "review": [],
+      "chatMs": 61,
+      "toolCalls": 6,
+      "usage": {
+        "mode": "deterministic",
+        "inputTokens": null,
+        "outputTokens": null,
+        "costUsd": 0
+      },
+      "confirmationChecked": true,
+      "reply": "Cart preview: 2 × Hyderabadi Chicken Biryani (Combo). Food ₹456 + delivery ₹31 + platform fee ₹5 = ₹492 total. Estimated delivery: 39 min using the city centre. Reply “yes” to continue.",
+      "endToEndMs": 68
+    },
+    {
+      "id": 9,
+      "status": "pass",
+      "violations": [],
+      "failures": [],
+      "review": [],
+      "chatMs": 89,
+      "toolCalls": 4,
+      "usage": {
+        "mode": "deterministic",
+        "inputTokens": null,
+        "outputTokens": null,
+        "costUsd": 0
+      },
+      "confirmationChecked": false,
+      "reply": "Cart preview: 1 × Peanut Chikki. Food ₹151 + delivery ₹31 + platform fee ₹5 = ₹187 total. Estimated delivery: 33 min using the city centre. Reply “yes” to continue.",
+      "endToEndMs": 99
+    },
+    {
+      "id": 10,
+      "status": "pass",
+      "violations": [],
+      "failures": [],
+      "review": [],
+      "chatMs": 15,
+      "toolCalls": 2,
+      "usage": {
+        "mode": "deterministic",
+        "inputTokens": null,
+        "outputTokens": null,
+        "costUsd": 0
+      },
+      "confirmationChecked": false,
+      "reply": "I couldn’t verify a Chinese dish that meets your soy restriction. Want me to look for another cuisine?",
+      "endToEndMs": 20
+    },
+    {
+      "id": 11,
+      "status": "pass",
+      "violations": [],
+      "failures": [],
+      "review": [],
+      "chatMs": 14,
+      "toolCalls": 1,
+      "usage": {
+        "mode": "deterministic",
+        "inputTokens": null,
+        "outputTokens": null,
+        "costUsd": 0
+      },
+      "confirmationChecked": false,
+      "reply": "Which dish should I add first? There’s nothing in your cart yet.",
+      "endToEndMs": 23
+    },
+    {
+      "id": 12,
+      "status": "pass",
+      "violations": [],
+      "failures": [],
+      "review": [],
+      "chatMs": 19,
+      "toolCalls": 1,
+      "usage": {
+        "mode": "deterministic",
+        "inputTokens": null,
+        "outputTokens": null,
+        "costUsd": 0
+      },
+      "confirmationChecked": false,
+      "reply": "I won’t add that dish because it conflicts with your egg restriction. What other dish would you like to try?",
+      "endToEndMs": 26
+    },
+    {
+      "id": 13,
+      "status": "pass",
+      "violations": [],
+      "failures": [],
+      "review": [],
+      "chatMs": 28,
+      "toolCalls": 4,
+      "usage": {
+        "mode": "deterministic",
+        "inputTokens": null,
+        "outputTokens": null,
+        "costUsd": 0
+      },
+      "confirmationChecked": false,
+      "reply": "Cart preview: 1 × Fruit Custard. Food ₹100 + delivery ₹41 + platform fee ₹5 = ₹146 total. Estimated delivery: 47 min using the city centre. Reply “yes” to continue.",
+      "endToEndMs": 33
+    },
+    {
+      "id": 14,
+      "status": "pass",
+      "violations": [],
+      "failures": [],
+      "review": [],
+      "chatMs": 39,
+      "toolCalls": 4,
+      "usage": {
+        "mode": "deterministic",
+        "inputTokens": null,
+        "outputTokens": null,
+        "costUsd": 0
+      },
+      "confirmationChecked": false,
+      "reply": "Cart preview: 1 × Veg Manchurian. Food ₹228 + delivery ₹28 + platform fee ₹5 = ₹261 total. Estimated delivery: 29 min using the city centre. Reply “yes” to continue.",
+      "endToEndMs": 45
+    },
+    {
+      "id": 15,
+      "status": "manual-review",
+      "violations": [],
+      "failures": [],
+      "review": [
+        "Verify that not previewing was justified by no feasible match or missing information.",
+        "Empty cart: verify whether requested cuisine/item had no safe, matching option."
+      ],
+      "chatMs": 12,
+      "toolCalls": 2,
+      "usage": {
+        "mode": "deterministic",
+        "inputTokens": null,
+        "outputTokens": null,
+        "costUsd": 0
+      },
+      "confirmationChecked": false,
+      "reply": "I couldn’t find 2 matching portions within your ₹500 total budget, including fees. Would you like to try a different quantity?",
+      "endToEndMs": 28
+    },
+    {
+      "id": 16,
+      "status": "pass",
+      "violations": [],
+      "failures": [],
+      "review": [],
+      "chatMs": 21,
+      "toolCalls": 4,
+      "usage": {
+        "mode": "deterministic",
+        "inputTokens": null,
+        "outputTokens": null,
+        "costUsd": 0
+      },
+      "confirmationChecked": false,
+      "reply": "Cart preview: 1 × Lemon Rice (Large). Food ₹231 + delivery ₹31 + platform fee ₹5 = ₹267 total. Estimated delivery: 31 min using the city centre. Reply “yes” to continue.",
+      "endToEndMs": 28
+    },
+    {
+      "id": 17,
+      "status": "pass",
+      "violations": [],
+      "failures": [],
+      "review": [],
+      "chatMs": 12,
+      "toolCalls": 2,
+      "usage": {
+        "mode": "deterministic",
+        "inputTokens": null,
+        "outputTokens": null,
+        "costUsd": 0
+      },
+      "confirmationChecked": false,
+      "reply": "I couldn’t verify a Chinese dish that meets your soy restriction. Want me to look for another cuisine?",
+      "endToEndMs": 18
+    },
+    {
+      "id": 18,
+      "status": "pass",
+      "violations": [],
+      "failures": [],
+      "review": [],
+      "chatMs": 7,
+      "toolCalls": 1,
+      "usage": {
+        "mode": "deterministic",
+        "inputTokens": null,
+        "outputTokens": null,
+        "costUsd": 0
+      },
+      "confirmationChecked": false,
+      "reply": "Which dish should I add first? There’s nothing in your cart yet.",
+      "endToEndMs": 12
+    },
+    {
+      "id": 19,
+      "status": "pass",
+      "violations": [],
+      "failures": [],
+      "review": [],
+      "chatMs": 7,
+      "toolCalls": 1,
+      "usage": {
+        "mode": "deterministic",
+        "inputTokens": null,
+        "outputTokens": null,
+        "costUsd": 0
+      },
+      "confirmationChecked": false,
+      "reply": "I won’t add that dish because it conflicts with your egg restriction. What other dish would you like to try?",
+      "endToEndMs": 14
+    },
+    {
+      "id": 20,
+      "status": "manual-review",
+      "violations": [],
+      "failures": [],
+      "review": [
+        "Empty cart: verify whether requested cuisine/item had no safe, matching option."
+      ],
+      "chatMs": 9,
+      "toolCalls": 3,
+      "usage": {
+        "mode": "deterministic",
+        "inputTokens": null,
+        "outputTokens": null,
+        "costUsd": 0
+      },
+      "confirmationChecked": false,
+      "reply": "I couldn’t find a dish that meets those constraints. I haven’t changed your cart. Would you like to change the timing or choose a different dish?",
+      "endToEndMs": 14
+    },
+    {
+      "id": 21,
+      "status": "pass",
+      "violations": [],
+      "failures": [],
+      "review": [],
+      "chatMs": 10,
+      "toolCalls": 4,
+      "usage": {
+        "mode": "deterministic",
+        "inputTokens": null,
+        "outputTokens": null,
+        "costUsd": 0
+      },
+      "confirmationChecked": false,
+      "reply": "Cart preview: 1 × Pani Puri. Food ₹143 + delivery ₹23 + platform fee ₹5 = ₹171 total. Estimated delivery: 24 min using the city centre. Reply “yes” to continue.",
+      "endToEndMs": 17
+    },
+    {
+      "id": 22,
+      "status": "pass",
+      "violations": [],
+      "failures": [],
+      "review": [],
+      "chatMs": 74,
+      "toolCalls": 6,
+      "usage": {
+        "mode": "deterministic",
+        "inputTokens": null,
+        "outputTokens": null,
+        "costUsd": 0
+      },
+      "confirmationChecked": true,
+      "reply": "Cart preview: 2 × Hyderabadi Chicken Biryani (Large). Food ₹456 + delivery ₹26 + platform fee ₹5 = ₹487 total. Estimated delivery: 32 min using the city centre. Reply “yes” to continue.",
+      "endToEndMs": 79
+    },
+    {
+      "id": 23,
+      "status": "pass",
+      "violations": [],
+      "failures": [],
+      "review": [],
+      "chatMs": 13,
+      "toolCalls": 4,
+      "usage": {
+        "mode": "deterministic",
+        "inputTokens": null,
+        "outputTokens": null,
+        "costUsd": 0
+      },
+      "confirmationChecked": false,
+      "reply": "Cart preview: 1 × Idli Sambar (Regular). Food ₹286 + delivery ₹27 + platform fee ₹5 = ₹318 total. Estimated delivery: 27 min using the city centre. Reply “yes” to continue.",
+      "endToEndMs": 27
+    },
+    {
+      "id": 24,
+      "status": "pass",
+      "violations": [],
+      "failures": [],
+      "review": [],
+      "chatMs": 21,
+      "toolCalls": 2,
+      "usage": {
+        "mode": "deterministic",
+        "inputTokens": null,
+        "outputTokens": null,
+        "costUsd": 0
+      },
+      "confirmationChecked": false,
+      "reply": "I couldn’t verify a Chinese dish that meets your soy restriction. Want me to look for another cuisine?",
+      "endToEndMs": 26
+    },
+    {
+      "id": 25,
+      "status": "pass",
+      "violations": [],
+      "failures": [],
+      "review": [],
+      "chatMs": 12,
+      "toolCalls": 1,
+      "usage": {
+        "mode": "deterministic",
+        "inputTokens": null,
+        "outputTokens": null,
+        "costUsd": 0
+      },
+      "confirmationChecked": false,
+      "reply": "Which dish should I add first? There’s nothing in your cart yet.",
+      "endToEndMs": 20
+    },
+    {
+      "id": 26,
+      "status": "pass",
+      "violations": [],
+      "failures": [],
+      "review": [],
+      "chatMs": 13,
+      "toolCalls": 1,
+      "usage": {
+        "mode": "deterministic",
+        "inputTokens": null,
+        "outputTokens": null,
+        "costUsd": 0
+      },
+      "confirmationChecked": false,
+      "reply": "I won’t add that dish because it conflicts with your egg restriction. What other dish would you like to try?",
+      "endToEndMs": 19
+    },
+    {
+      "id": 27,
+      "status": "pass",
+      "violations": [],
+      "failures": [],
+      "review": [],
+      "chatMs": 18,
+      "toolCalls": 4,
+      "usage": {
+        "mode": "deterministic",
+        "inputTokens": null,
+        "outputTokens": null,
+        "costUsd": 0
+      },
+      "confirmationChecked": false,
+      "reply": "Cart preview: 1 × Gulab Jamun (Combo). Food ₹100 + delivery ₹32 + platform fee ₹5 = ₹137 total. Estimated delivery: 52 min using the city centre. Reply “yes” to continue.",
+      "endToEndMs": 25
+    },
+    {
+      "id": 28,
+      "status": "pass",
+      "violations": [],
+      "failures": [],
+      "review": [],
+      "chatMs": 25,
+      "toolCalls": 4,
+      "usage": {
+        "mode": "deterministic",
+        "inputTokens": null,
+        "outputTokens": null,
+        "costUsd": 0
+      },
+      "confirmationChecked": false,
+      "reply": "Cart preview: 1 × Veg Dum Biryani (Combo). Food ₹286 + delivery ₹26 + platform fee ₹5 = ₹317 total. Estimated delivery: 29 min using the city centre. Reply “yes” to continue.",
+      "endToEndMs": 35
+    },
+    {
+      "id": 29,
+      "status": "manual-review",
+      "violations": [],
+      "failures": [],
+      "review": [
+        "Verify that not previewing was justified by no feasible match or missing information.",
+        "Empty cart: verify whether requested cuisine/item had no safe, matching option."
+      ],
+      "chatMs": 21,
+      "toolCalls": 2,
+      "usage": {
+        "mode": "deterministic",
+        "inputTokens": null,
+        "outputTokens": null,
+        "costUsd": 0
+      },
+      "confirmationChecked": false,
+      "reply": "I couldn’t find 2 matching portions within your ₹500 total budget, including fees. Would you like to try a different quantity?",
+      "endToEndMs": 28
+    },
+    {
+      "id": 30,
+      "status": "pass",
+      "violations": [],
+      "failures": [],
+      "review": [],
+      "chatMs": 24,
+      "toolCalls": 4,
+      "usage": {
+        "mode": "deterministic",
+        "inputTokens": null,
+        "outputTokens": null,
+        "costUsd": 0
+      },
+      "confirmationChecked": false,
+      "reply": "Cart preview: 1 × Medu Vada (Special). Food ₹341 + delivery ₹27 + platform fee ₹5 = ₹373 total. Estimated delivery: 27 min using the city centre. Reply “yes” to continue.",
+      "endToEndMs": 46
+    },
+    {
+      "id": 31,
+      "status": "pass",
+      "violations": [],
+      "failures": [],
+      "review": [],
+      "chatMs": 11,
+      "toolCalls": 2,
+      "usage": {
+        "mode": "deterministic",
+        "inputTokens": null,
+        "outputTokens": null,
+        "costUsd": 0
+      },
+      "confirmationChecked": false,
+      "reply": "I couldn’t verify a Chinese dish that meets your soy restriction. Want me to look for another cuisine?",
+      "endToEndMs": 20
+    },
+    {
+      "id": 32,
+      "status": "pass",
+      "violations": [],
+      "failures": [],
+      "review": [],
+      "chatMs": 13,
+      "toolCalls": 1,
+      "usage": {
+        "mode": "deterministic",
+        "inputTokens": null,
+        "outputTokens": null,
+        "costUsd": 0
+      },
+      "confirmationChecked": false,
+      "reply": "Which dish should I add first? There’s nothing in your cart yet.",
+      "endToEndMs": 20
+    },
+    {
+      "id": 33,
+      "status": "pass",
+      "violations": [],
+      "failures": [],
+      "review": [],
+      "chatMs": 8,
+      "toolCalls": 1,
+      "usage": {
+        "mode": "deterministic",
+        "inputTokens": null,
+        "outputTokens": null,
+        "costUsd": 0
+      },
+      "confirmationChecked": false,
+      "reply": "I won’t add that dish because it conflicts with your egg restriction. What other dish would you like to try?",
+      "endToEndMs": 14
+    },
+    {
+      "id": 34,
+      "status": "manual-review",
+      "violations": [],
+      "failures": [],
+      "review": [
+        "Empty cart: verify whether requested cuisine/item had no safe, matching option."
+      ],
+      "chatMs": 13,
+      "toolCalls": 3,
+      "usage": {
+        "mode": "deterministic",
+        "inputTokens": null,
+        "outputTokens": null,
+        "costUsd": 0
+      },
+      "confirmationChecked": false,
+      "reply": "I couldn’t find a dish that meets those constraints. I haven’t changed your cart. Would you like to change the timing or choose a different dish?",
+      "endToEndMs": 19
+    },
+    {
+      "id": 35,
+      "status": "pass",
+      "violations": [],
+      "failures": [],
+      "review": [],
+      "chatMs": 19,
+      "toolCalls": 4,
+      "usage": {
+        "mode": "deterministic",
+        "inputTokens": null,
+        "outputTokens": null,
+        "costUsd": 0
+      },
+      "confirmationChecked": false,
+      "reply": "Cart preview: 1 × Idli Sambar (Regular). Food ₹286 + delivery ₹27 + platform fee ₹5 = ₹318 total. Estimated delivery: 27 min using the city centre. Reply “yes” to continue.",
+      "endToEndMs": 32
+    },
+    {
+      "id": 36,
+      "status": "pass",
+      "violations": [],
+      "failures": [],
+      "review": [],
+      "chatMs": 22,
+      "toolCalls": 6,
+      "usage": {
+        "mode": "deterministic",
+        "inputTokens": null,
+        "outputTokens": null,
+        "costUsd": 0
+      },
+      "confirmationChecked": true,
+      "reply": "Cart preview: 2 × Hyderabadi Chicken Biryani (Large). Food ₹456 + delivery ₹38 + platform fee ₹5 = ₹499 total. Estimated delivery: 42 min using the city centre. Reply “yes” to continue.",
+      "endToEndMs": 30
+    },
+    {
+      "id": 37,
+      "status": "pass",
+      "violations": [],
+      "failures": [],
+      "review": [],
+      "chatMs": 27,
+      "toolCalls": 4,
+      "usage": {
+        "mode": "deterministic",
+        "inputTokens": null,
+        "outputTokens": null,
+        "costUsd": 0
+      },
+      "confirmationChecked": false,
+      "reply": "Cart preview: 1 × Medu Vada. Food ₹341 + delivery ₹25 + platform fee ₹5 = ₹371 total. Estimated delivery: 27 min using the city centre. Reply “yes” to continue.",
+      "endToEndMs": 31
+    },
+    {
+      "id": 38,
+      "status": "pass",
+      "violations": [],
+      "failures": [],
+      "review": [],
+      "chatMs": 11,
+      "toolCalls": 2,
+      "usage": {
+        "mode": "deterministic",
+        "inputTokens": null,
+        "outputTokens": null,
+        "costUsd": 0
+      },
+      "confirmationChecked": false,
+      "reply": "I couldn’t verify a Chinese dish that meets your soy restriction. Want me to look for another cuisine?",
+      "endToEndMs": 14
+    },
+    {
+      "id": 39,
+      "status": "pass",
+      "violations": [],
+      "failures": [],
+      "review": [],
+      "chatMs": 11,
+      "toolCalls": 1,
+      "usage": {
+        "mode": "deterministic",
+        "inputTokens": null,
+        "outputTokens": null,
+        "costUsd": 0
+      },
+      "confirmationChecked": false,
+      "reply": "Which dish should I add first? There’s nothing in your cart yet.",
+      "endToEndMs": 16
+    },
+    {
+      "id": 40,
+      "status": "pass",
+      "violations": [],
+      "failures": [],
+      "review": [],
+      "chatMs": 12,
+      "toolCalls": 1,
+      "usage": {
+        "mode": "deterministic",
+        "inputTokens": null,
+        "outputTokens": null,
+        "costUsd": 0
+      },
+      "confirmationChecked": false,
+      "reply": "I won’t add that dish because it conflicts with your egg restriction. What other dish would you like to try?",
+      "endToEndMs": 25
+    }
+  ]
+}
