@@ -1,0 +1,68 @@
+{
+  "target": "https://twiggy-genie-ashen-xi.vercel.app",
+  "deploymentCommit": "54d9169",
+  "scope": "Hosted authenticated HTTP/SSE + official MCP SDK. Isolated synthetic partner/demo/evaluator accounts. No actual payment, active order/customer records, or external model evaluation.",
+  "partner": {
+    "pass": true,
+    "elapsedMs": 11628,
+    "demoWorkspaces": 2,
+    "seedMenuCounts": [
+      12,
+      12
+    ],
+    "foreignMenu": 404,
+    "foreignReceipt": 404,
+    "foreignOrderAction": 404,
+    "priceAndAvailabilityChanged": true,
+    "simulatedOrderStates": [
+      "NEW",
+      "ACCEPTED",
+      "PREPARING",
+      "READY",
+      "COMPLETED"
+    ],
+    "receiptRetainsOriginalQuote": true,
+    "idempotentCompletion": true,
+    "logout": true
+  },
+  "orderStatusSse": {
+    "pass": true,
+    "elapsedMs": 45631,
+    "headerMs": 2036,
+    "foreignOrder": 404,
+    "states": [
+      {
+        "status": "PLACED",
+        "atMs": 2044
+      },
+      {
+        "status": "ACCEPTED",
+        "atMs": 6195
+      },
+      {
+        "status": "PREPARING",
+        "atMs": 12204
+      },
+      {
+        "status": "OUT_FOR_DELIVERY",
+        "atMs": 24237
+      },
+      {
+        "status": "DELIVERED",
+        "atMs": 42381
+      }
+    ],
+    "endReason": "terminal"
+  },
+  "mcpSmoke": {
+    "pass": true,
+    "command": "BASE_URL=https://twiggy-genie-ashen-xi.vercel.app node scripts/smoke.mjs",
+    "checks": [
+      "Bearer required; official SDK handshake, tool discovery and seeded menu",
+      "Known hostile catalogue description omitted; eligible dishes remain accessible",
+      "Allergy refusal without mutation and account cart isolation",
+      "Owned checkout confirmation, invalidation after edit, replay refusal and order tracking isolation",
+      "A second confirmation for a simulated total above ₹2,000"
+    ]
+  }
+}

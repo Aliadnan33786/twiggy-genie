@@ -441,3 +441,14 @@ limited redacted request input, no checkout from model output, one-request
 error fallback and bounded five-second timeout. No real credential or Google
 API was used in that local test. Gemini can be enabled on Vercel by storing
 only `GEMINI_API_KEY` in the Production environment and deploying a new build.
+
+
+### Production partner and order-stream verification (December 23, IST)
+
+Production build `54d9169` passed partner sandbox isolation, menu persistence,
+full practice order lifecycle, receipt consistency and retry idempotence on
+hosted PostgreSQL. The official remote MCP SDK smoke also passed. The
+authenticated customer SSE connection emitted each of five lifecycle stages
+separately and closed at delivery (about 42 seconds). A foreign account
+received 404 before SSE. See `reports/hosted-partner-order-events.json`.
+These are synthetic production tests, not actual orders or payments.
