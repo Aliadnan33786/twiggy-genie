@@ -330,3 +330,57 @@ simulated cash-on-delivery receipt, and one resulting order. Individual
 hosted cart-add, quantity increase and preview calls measured approximately
 311 ms, 375 ms and 128 ms in this run (not an SLA).
 [Hosted manual smoke](reports/hosted-manual-smoke.json).
+
+## Dedicated storefront, explainable recommendations and product insights
+
+Explore is a real, separate restaurant discovery screen; guests browse the
+public synthetic catalogue by city without signup. Open a restaurant card
+to view its menu. An account is required to add/edit a cart or order. Switch
+between Explore, Genie and Orders/cart without losing the signed-in cart.
+Guest projections are bounded, read-only, strip untrusted descriptions,
+and never query private accounts. Availability, prices and city-center ETA
+are simulated estimates; server checkout remains authoritative.
+
+A refined ivory/charcoal/brass theme uses original AI-generated photo-style
+Indian food imagery as **generic inspiration**, not photos of dataset
+restaurants or evidence of their actual dishes. The six WebP assets total
+roughly 342 KB and use versioned URLs to avoid older cached illustrations.
+
+- **Smart Compare:** ask for cheapest, fastest and highest-rated options.
+  Genie ranks actual eligible seeded dishes by exact all-in total, ETA and
+  seeded dish rating, explains tradeoffs and preserves hard user limits.
+  Duplicate winning dishes are merged rather than fabricated.
+- **Mood Match:** ask for comforting food, date-night ideas or spicy movie
+  snacks for three within a total budget. Name-based preferences guide the
+  suggestions; an explicit group count can quote matching quantities. Genie
+  asks when group count or total vs per-person budget is unclear, and never
+  claims a mood effect, portion adequacy or nutrition without data. Suggestions
+  are read-only until selection and preview.
+- **Owner Insights:** open `/owner-insights.html` for an intentionally
+  read-only demonstration of catalogue coverage, availability gaps, price and
+  prep distribution, dietary/allergen-tag availability and synthetic QA
+  reliability. It uses reproducible public seed aggregates, not private users,
+  real sales, payout or profit records. It is not an admin portal.
+- [Company/customer product audit](PRODUCT_AUDIT.md) and
+  [interview decisions and rationale](INTERVIEW_NOTES.md) explain market
+  evidence, what is implemented versus future work and how to discuss the
+  app honestly with the judges.
+
+New isolated checks:
+```sh
+node scripts/guest-catalogue-smoke.mjs
+node scripts/compare-smoke.mjs
+node scripts/mood-smoke.mjs
+node scripts/build-owner-insights.mjs --check
+# With local Playwright/Chromium (see browser test instructions above)
+node scripts/owner-insights-smoke.mjs
+```
+
+Final local storefront release: 21/21 backend test suites and 5/5 independent
+HTTP assertions passed. Judge-style 18/18, ranking 6/6, all 40 sample intents
+33 verified passes, seven manual-review, zero automated failures/errors or
+observed constraint violations. The Explore/restaurant menu, manual checkout,
+Genie, repeat/support, responsiveness and real image decode were verified
+in Chromium at desktop/mobile viewport widths. Owner insights additionally
+passed 320px. [Combined regression](reports/explore-regression.json) and
+[independent checks](reports/explore-independent.json).

@@ -5,7 +5,7 @@ import {McpServer} from '@modelcontextprotocol/sdk/server/mcp.js';
 import {StreamableHTTPServerTransport} from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import {InMemoryTransport} from '@modelcontextprotocol/sdk/inMemory.js';
 import {authenticate,createUser,login,revokeToken,cities,withChat,SESSION_MS,StoreError,takeRateBucket} from './src/store.js';
-import {execute,CommerceError,UNVERIFIED_MANUAL_ALLERGY} from './src/commerce.js';
+import {execute,CommerceError,guestMenu,guestRestaurants,UNVERIFIED_MANUAL_ALLERGY} from './src/commerce.js';
 import {chat} from './src/genie.js';
 import {inputSchema,outputSchema,parseRestaurantQuery} from './src/mcp-schemas.js';
 import {createOrderSupport,getOrderSupport,SupportError} from './src/support.js';
@@ -74,6 +74,22 @@ app.post('/api/eval/token',limit('eval',120),async(req,res)=>{
   res.status(201).json({token});
 });
 app.get('/api/catalog/cities',(_,res)=>res.json({cities}));
+const guestLocation={
+  city:z.string().trim().min(1).max(40),
+  limit:z.string().regex(/^[1-9]\d?$/).transform(Number).pipe(z.number().int().max(50)).optional(),
+};
+const guestSearch=z.object({...guestLocation,cuisine:z.string().trim().max(64).optional(),
+  query:z.string().trim().max(120).optional()}).strict();
+const guestMenuQuery=z.object(guestLocation).strict();
+const guestRestaurantId=z.string().trim().regex(/^R\d{3}$/i);
+function guestJson(res,data){
+  // Only these profile-free seed projections may be shared by a cache.
+  res.set('Cache-Control','public, max-age=120, s-maxage=600');
+  return res.json(data);
+}
+app.get('/api/catalog/restaurants',(req,res)=>guestJson(res,guestRestaurants(guestSearch.parse(req.query))));
+app.get('/api/catalog/restaurants/:id/menu',(req,res)=>guestJson(res,
+  guestMenu(guestRestaurantId.parse(req.params.id),guestMenuQuery.parse(req.query))));
 app.get('/api/health',(_,res)=>res.json({ok:true,service:'Twiggy Genie',orders:'simulated'}));
 app.post('/api/auth/signup',limit('signup',12),async(req,res)=>{
   const p=profile.extend({address:z.string().trim().min(4).max(300)}).parse(req.body);

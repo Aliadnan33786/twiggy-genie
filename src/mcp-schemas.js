@@ -104,7 +104,7 @@ const searchInput = {
   ...names(spice,spiceKeys),
   ...names(rating,ratingKeys),
   ...names(count,'quantity,qty'),
-  sort:z.enum(['cheapest','fastest']).optional(),
+  sort:z.enum(['cheapest','fastest','highest_rated']).optional(),
   limit:z.number().int().min(1).max(75).optional(),
 };
 const cartMutation = {

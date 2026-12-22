@@ -1,0 +1,692 @@
+{
+  "version": 1,
+  "cities": [
+    {
+      "city": "Bengaluru",
+      "restaurants": 20,
+      "open": 18,
+      "closed": 2,
+      "cuisines": 5,
+      "openCuisines": 5,
+      "menu": {
+        "dishes": 500,
+        "medianPrice": 228,
+        "medianPrepMinutes": 18,
+        "diet": {
+          "veg": 395,
+          "jain": 140,
+          "eggetarian": 435
+        },
+        "allergenTagsMissing": 0,
+        "noDeclared": {
+          "dairy": 286,
+          "egg": 443,
+          "gluten": 294,
+          "peanut": 403,
+          "shellfish": 500,
+          "soy": 400,
+          "tree_nut": 468
+        }
+      },
+      "openMenu": {
+        "dishes": 450,
+        "medianPrice": 228,
+        "medianPrepMinutes": 18,
+        "diet": {
+          "veg": 358,
+          "jain": 140,
+          "eggetarian": 394
+        },
+        "allergenTagsMissing": 0,
+        "noDeclared": {
+          "dairy": 244,
+          "egg": 401,
+          "gluten": 273,
+          "peanut": 371,
+          "shellfish": 450,
+          "soy": 375,
+          "tree_nut": 418
+        }
+      },
+      "categories": [
+        {
+          "label": "Desserts",
+          "restaurants": 5,
+          "open": 5,
+          "dishes": 125,
+          "openDishes": 125
+        },
+        {
+          "label": "North Indian",
+          "restaurants": 5,
+          "open": 5,
+          "dishes": 125,
+          "openDishes": 125
+        },
+        {
+          "label": "Chinese",
+          "restaurants": 4,
+          "open": 3,
+          "dishes": 100,
+          "openDishes": 75
+        },
+        {
+          "label": "Street Food",
+          "restaurants": 4,
+          "open": 3,
+          "dishes": 100,
+          "openDishes": 75
+        },
+        {
+          "label": "South Indian",
+          "restaurants": 2,
+          "open": 2,
+          "dishes": 50,
+          "openDishes": 50
+        }
+      ]
+    },
+    {
+      "city": "Chennai",
+      "restaurants": 20,
+      "open": 19,
+      "closed": 1,
+      "cuisines": 6,
+      "openCuisines": 5,
+      "menu": {
+        "dishes": 500,
+        "medianPrice": 319,
+        "medianPrepMinutes": 18,
+        "diet": {
+          "veg": 301,
+          "jain": 138,
+          "eggetarian": 330
+        },
+        "allergenTagsMissing": 0,
+        "noDeclared": {
+          "dairy": 410,
+          "egg": 471,
+          "gluten": 468,
+          "peanut": 478,
+          "shellfish": 449,
+          "soy": 475,
+          "tree_nut": 409
+        }
+      },
+      "openMenu": {
+        "dishes": 475,
+        "medianPrice": 319,
+        "medianPrepMinutes": 18,
+        "diet": {
+          "veg": 282,
+          "jain": 130,
+          "eggetarian": 311
+        },
+        "allergenTagsMissing": 0,
+        "noDeclared": {
+          "dairy": 400,
+          "egg": 446,
+          "gluten": 448,
+          "peanut": 453,
+          "shellfish": 424,
+          "soy": 450,
+          "tree_nut": 384
+        }
+      },
+      "categories": [
+        {
+          "label": "Biryani",
+          "restaurants": 5,
+          "open": 5,
+          "dishes": 125,
+          "openDishes": 125
+        },
+        {
+          "label": "South Indian",
+          "restaurants": 5,
+          "open": 5,
+          "dishes": 125,
+          "openDishes": 125
+        },
+        {
+          "label": "Healthy",
+          "restaurants": 4,
+          "open": 4,
+          "dishes": 100,
+          "openDishes": 100
+        },
+        {
+          "label": "Seafood",
+          "restaurants": 4,
+          "open": 4,
+          "dishes": 100,
+          "openDishes": 100
+        },
+        {
+          "label": "Chinese",
+          "restaurants": 1,
+          "open": 1,
+          "dishes": 25,
+          "openDishes": 25
+        },
+        {
+          "label": "North Indian",
+          "restaurants": 1,
+          "open": 0,
+          "dishes": 25,
+          "openDishes": 0
+        }
+      ]
+    },
+    {
+      "city": "Delhi",
+      "restaurants": 20,
+      "open": 18,
+      "closed": 2,
+      "cuisines": 6,
+      "openCuisines": 6,
+      "menu": {
+        "dishes": 500,
+        "medianPrice": 204,
+        "medianPrepMinutes": 18,
+        "diet": {
+          "veg": 360,
+          "jain": 96,
+          "eggetarian": 395
+        },
+        "allergenTagsMissing": 0,
+        "noDeclared": {
+          "dairy": 303,
+          "egg": 445,
+          "gluten": 294,
+          "peanut": 402,
+          "shellfish": 474,
+          "soy": 400,
+          "tree_nut": 474
+        }
+      },
+      "openMenu": {
+        "dishes": 450,
+        "medianPrice": 231,
+        "medianPrepMinutes": 18,
+        "diet": {
+          "veg": 319,
+          "jain": 82,
+          "eggetarian": 349
+        },
+        "allergenTagsMissing": 0,
+        "noDeclared": {
+          "dairy": 277,
+          "egg": 404,
+          "gluten": 276,
+          "peanut": 369,
+          "shellfish": 424,
+          "soy": 350,
+          "tree_nut": 429
+        }
+      },
+      "categories": [
+        {
+          "label": "Street Food",
+          "restaurants": 5,
+          "open": 4,
+          "dishes": 125,
+          "openDishes": 100
+        },
+        {
+          "label": "Chinese",
+          "restaurants": 4,
+          "open": 4,
+          "dishes": 100,
+          "openDishes": 100
+        },
+        {
+          "label": "Desserts",
+          "restaurants": 4,
+          "open": 3,
+          "dishes": 100,
+          "openDishes": 75
+        },
+        {
+          "label": "North Indian",
+          "restaurants": 4,
+          "open": 4,
+          "dishes": 100,
+          "openDishes": 100
+        },
+        {
+          "label": "Seafood",
+          "restaurants": 2,
+          "open": 2,
+          "dishes": 50,
+          "openDishes": 50
+        },
+        {
+          "label": "Healthy",
+          "restaurants": 1,
+          "open": 1,
+          "dishes": 25,
+          "openDishes": 25
+        }
+      ]
+    },
+    {
+      "city": "Hyderabad",
+      "restaurants": 20,
+      "open": 19,
+      "closed": 1,
+      "cuisines": 4,
+      "openCuisines": 4,
+      "menu": {
+        "dishes": 500,
+        "medianPrice": 341,
+        "medianPrepMinutes": 18,
+        "diet": {
+          "veg": 288,
+          "jain": 146,
+          "eggetarian": 312
+        },
+        "allergenTagsMissing": 0,
+        "noDeclared": {
+          "dairy": 418,
+          "egg": 476,
+          "gluten": 481,
+          "peanut": 483,
+          "shellfish": 438,
+          "soy": 500,
+          "tree_nut": 406
+        }
+      },
+      "openMenu": {
+        "dishes": 475,
+        "medianPrice": 341,
+        "medianPrepMinutes": 18,
+        "diet": {
+          "veg": 278,
+          "jain": 146,
+          "eggetarian": 298
+        },
+        "allergenTagsMissing": 0,
+        "noDeclared": {
+          "dairy": 399,
+          "egg": 455,
+          "gluten": 456,
+          "peanut": 458,
+          "shellfish": 413,
+          "soy": 475,
+          "tree_nut": 391
+        }
+      },
+      "categories": [
+        {
+          "label": "Biryani",
+          "restaurants": 5,
+          "open": 4,
+          "dishes": 125,
+          "openDishes": 100
+        },
+        {
+          "label": "Healthy",
+          "restaurants": 5,
+          "open": 5,
+          "dishes": 125,
+          "openDishes": 125
+        },
+        {
+          "label": "Seafood",
+          "restaurants": 5,
+          "open": 5,
+          "dishes": 125,
+          "openDishes": 125
+        },
+        {
+          "label": "South Indian",
+          "restaurants": 5,
+          "open": 5,
+          "dishes": 125,
+          "openDishes": 125
+        }
+      ]
+    },
+    {
+      "city": "Mumbai",
+      "restaurants": 20,
+      "open": 18,
+      "closed": 2,
+      "cuisines": 6,
+      "openCuisines": 6,
+      "menu": {
+        "dishes": 500,
+        "medianPrice": 322,
+        "medianPrepMinutes": 18,
+        "diet": {
+          "veg": 303,
+          "jain": 128,
+          "eggetarian": 328
+        },
+        "allergenTagsMissing": 0,
+        "noDeclared": {
+          "dairy": 421,
+          "egg": 467,
+          "gluten": 437,
+          "peanut": 457,
+          "shellfish": 448,
+          "soy": 475,
+          "tree_nut": 425
+        }
+      },
+      "openMenu": {
+        "dishes": 450,
+        "medianPrice": 322,
+        "medianPrepMinutes": 18,
+        "diet": {
+          "veg": 276,
+          "jain": 114,
+          "eggetarian": 301
+        },
+        "allergenTagsMissing": 0,
+        "noDeclared": {
+          "dairy": 376,
+          "egg": 417,
+          "gluten": 391,
+          "peanut": 411,
+          "shellfish": 412,
+          "soy": 425,
+          "tree_nut": 379
+        }
+      },
+      "categories": [
+        {
+          "label": "Healthy",
+          "restaurants": 5,
+          "open": 5,
+          "dishes": 125,
+          "openDishes": 125
+        },
+        {
+          "label": "Biryani",
+          "restaurants": 4,
+          "open": 4,
+          "dishes": 100,
+          "openDishes": 100
+        },
+        {
+          "label": "Seafood",
+          "restaurants": 4,
+          "open": 3,
+          "dishes": 100,
+          "openDishes": 75
+        },
+        {
+          "label": "South Indian",
+          "restaurants": 4,
+          "open": 3,
+          "dishes": 100,
+          "openDishes": 75
+        },
+        {
+          "label": "Street Food",
+          "restaurants": 2,
+          "open": 2,
+          "dishes": 50,
+          "openDishes": 50
+        },
+        {
+          "label": "Chinese",
+          "restaurants": 1,
+          "open": 1,
+          "dishes": 25,
+          "openDishes": 25
+        }
+      ]
+    },
+    {
+      "city": "Pune",
+      "restaurants": 20,
+      "open": 19,
+      "closed": 1,
+      "cuisines": 5,
+      "openCuisines": 5,
+      "menu": {
+        "dishes": 500,
+        "medianPrice": 228,
+        "medianPrepMinutes": 18,
+        "diet": {
+          "veg": 385,
+          "jain": 120,
+          "eggetarian": 425
+        },
+        "allergenTagsMissing": 0,
+        "noDeclared": {
+          "dairy": 302,
+          "egg": 443,
+          "gluten": 294,
+          "peanut": 405,
+          "shellfish": 500,
+          "soy": 375,
+          "tree_nut": 470
+        }
+      },
+      "openMenu": {
+        "dishes": 475,
+        "medianPrice": 228,
+        "medianPrepMinutes": 18,
+        "diet": {
+          "veg": 365,
+          "jain": 113,
+          "eggetarian": 405
+        },
+        "allergenTagsMissing": 0,
+        "noDeclared": {
+          "dairy": 291,
+          "egg": 418,
+          "gluten": 275,
+          "peanut": 380,
+          "shellfish": 475,
+          "soy": 350,
+          "tree_nut": 445
+        }
+      },
+      "categories": [
+        {
+          "label": "Chinese",
+          "restaurants": 5,
+          "open": 5,
+          "dishes": 125,
+          "openDishes": 125
+        },
+        {
+          "label": "North Indian",
+          "restaurants": 5,
+          "open": 4,
+          "dishes": 125,
+          "openDishes": 100
+        },
+        {
+          "label": "Desserts",
+          "restaurants": 4,
+          "open": 4,
+          "dishes": 100,
+          "openDishes": 100
+        },
+        {
+          "label": "Street Food",
+          "restaurants": 4,
+          "open": 4,
+          "dishes": 100,
+          "openDishes": 100
+        },
+        {
+          "label": "South Indian",
+          "restaurants": 2,
+          "open": 2,
+          "dishes": 50,
+          "openDishes": 50
+        }
+      ]
+    }
+  ],
+  "all": {
+    "restaurants": 120,
+    "open": 111,
+    "closed": 9,
+    "cuisines": 8,
+    "openCuisines": 8,
+    "menu": {
+      "dishes": 3000,
+      "medianPrice": 277,
+      "medianPrepMinutes": 18,
+      "diet": {
+        "veg": 2032,
+        "jain": 768,
+        "eggetarian": 2225
+      },
+      "allergenTagsMissing": 0,
+      "noDeclared": {
+        "dairy": 2140,
+        "egg": 2745,
+        "gluten": 2268,
+        "peanut": 2628,
+        "shellfish": 2809,
+        "soy": 2625,
+        "tree_nut": 2652
+      }
+    },
+    "openMenu": {
+      "dishes": 2775,
+      "medianPrice": 286,
+      "medianPrepMinutes": 18,
+      "diet": {
+        "veg": 1878,
+        "jain": 725,
+        "eggetarian": 2058
+      },
+      "allergenTagsMissing": 0,
+      "noDeclared": {
+        "dairy": 1987,
+        "egg": 2541,
+        "gluten": 2119,
+        "peanut": 2442,
+        "shellfish": 2598,
+        "soy": 2425,
+        "tree_nut": 2446
+      }
+    },
+    "categories": [
+      {
+        "label": "South Indian",
+        "restaurants": 18,
+        "open": 17,
+        "dishes": 450,
+        "openDishes": 425
+      },
+      {
+        "label": "Chinese",
+        "restaurants": 15,
+        "open": 14,
+        "dishes": 375,
+        "openDishes": 350
+      },
+      {
+        "label": "Healthy",
+        "restaurants": 15,
+        "open": 15,
+        "dishes": 375,
+        "openDishes": 375
+      },
+      {
+        "label": "North Indian",
+        "restaurants": 15,
+        "open": 13,
+        "dishes": 375,
+        "openDishes": 325
+      },
+      {
+        "label": "Seafood",
+        "restaurants": 15,
+        "open": 14,
+        "dishes": 375,
+        "openDishes": 350
+      },
+      {
+        "label": "Street Food",
+        "restaurants": 15,
+        "open": 13,
+        "dishes": 375,
+        "openDishes": 325
+      },
+      {
+        "label": "Biryani",
+        "restaurants": 14,
+        "open": 13,
+        "dishes": 350,
+        "openDishes": 325
+      },
+      {
+        "label": "Desserts",
+        "restaurants": 13,
+        "open": 12,
+        "dishes": 325,
+        "openDishes": 300
+      }
+    ]
+  },
+  "allergenKeys": [
+    "dairy",
+    "egg",
+    "gluten",
+    "peanut",
+    "shellfish",
+    "soy",
+    "tree_nut"
+  ],
+  "synthetic": {
+    "intents": {
+      "attempted": 40,
+      "counts": {
+        "pass": 33,
+        "fail": 0,
+        "manual-review": 7,
+        "error": 0
+      },
+      "verifiedSuccessRate": 0.825,
+      "constraintViolations": 0,
+      "meanToolCalls": 2.8,
+      "meanEndToEndMs": 149.925,
+      "rulesOnlySamples": 40,
+      "measuredProviderUsd": 0
+    },
+    "guardrails": {
+      "attempted": 18,
+      "passed": 18,
+      "failed": 0
+    },
+    "checkout": {
+      "attempted": 7,
+      "passed": 7,
+      "failed": 0
+    }
+  },
+  "provenance": {
+    "restaurants": {
+      "path": "data/restaurants.json",
+      "sha256": "4b5456c2fc5d90e8f641a93bf0ed376503597e3eab25f3b7b5b1142235eaed08"
+    },
+    "dishes": {
+      "path": "data/dishes.json",
+      "sha256": "c83e1dea36bc499cc46e5b01205694a7c3315d16720ab6caea08b3ed15b15c23"
+    },
+    "intents": {
+      "path": "reports/local-eval-manual.json",
+      "sha256": "3fc1e5b5f0eae05b683187c95a9c55d168aff190fbaa62900fc77d2523819f9e"
+    },
+    "guardrails": {
+      "path": "reports/product-regression.json",
+      "sha256": "88bfd82b2cafafc0aafcd4edbb11c0158472c838876b54bd626a1fd9a7d036b8"
+    },
+    "checkout": {
+      "path": "reports/manual-api-regression.json",
+      "sha256": "8270c87a1d6986afdb5e3b67f6054ed2d14d876ef6a0a4783731b48915709086"
+    }
+  }
+}

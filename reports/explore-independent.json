@@ -1,0 +1,87 @@
+{
+  "passed": 5,
+  "failed": 0,
+  "cases": [
+    {
+      "name": "Guest catalogue six cities, 20 restaurants each, scoped public menu, protected cart",
+      "pass": true,
+      "evidence": [
+        [
+          "Bengaluru",
+          20,
+          20
+        ],
+        [
+          "Mumbai",
+          20,
+          20
+        ],
+        [
+          "Delhi",
+          20,
+          20
+        ],
+        [
+          "Hyderabad",
+          20,
+          20
+        ],
+        [
+          "Pune",
+          20,
+          20
+        ],
+        [
+          "Chennai",
+          20,
+          20
+        ]
+      ],
+      "ms": 250
+    },
+    {
+      "name": "Smart Compare exact global winners under identical cap, read-only and explainable",
+      "pass": true,
+      "evidence": {
+        "eligible": 219,
+        "minTotal": 180,
+        "minEta": 19,
+        "maxRating": 4.9
+      },
+      "ms": 190
+    },
+    {
+      "name": "Movie Mood Match quotes three portions all-in, no mutation until explicit option",
+      "pass": true,
+      "evidence": {
+        "quote": 453,
+        "qty": 3
+      },
+      "ms": 91
+    },
+    {
+      "name": "Ambiguous group pricing clarifies, retains count and strict all-in cap",
+      "pass": true,
+      "evidence": {
+        "stages": [
+          "clarify",
+          "clarify",
+          "alternative"
+        ],
+        "qty": 3,
+        "total": 453
+      },
+      "ms": 51
+    },
+    {
+      "name": "Per-person group prices multiplied only after basis known and capped by account",
+      "pass": true,
+      "evidence": {
+        "qty": 3,
+        "total": 453,
+        "accountCap": 900
+      },
+      "ms": 67
+    }
+  ]
+}

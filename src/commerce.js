@@ -151,6 +151,55 @@ function queryScore(query, dish, restaurant) {
   if (name.includes(terms.join(' '))) score += 6;
   return score;
 }
+const guestBasis = {eta_basis:'city_center_estimate',price_basis:'simulated'};
+function guestCity(value) {
+  const city=normalizeCity(value);
+  if(!city)fail('INVALID_INPUT','Please choose a supported city.');
+  return city;
+}
+function guestRestaurant(restaurant,profile,dishes) {
+  const card=publicRestaurant(restaurant,profile);
+  const minPrice=dishes.length?Math.min(...dishes.map(d=>d.price)):null;
+  return {...card,...guestBasis,
+    min_price:minPrice,
+    min_total:minPrice===null?null:quoteBasket(paise(minPrice),card.distance_km).total,
+    eta_minutes:card.is_open&&dishes.length?Math.min(...dishes.map(d=>d.prep_minutes))+card.travel_minutes:null,
+    matching_dishes:dishes.length,
+  };
+}
+// Guest discovery reads immutable demo seed data only. It never looks up a
+// profile/cart or exports catalogue prose that an assistant could interpret.
+export function guestRestaurants(args) {
+  const city=guestCity(args.city), profile={city};
+  const limit=number(args.limit,'result limit',{min:1,max:50,integer:true})??30;
+  const cuisine=clean(args.cuisine), rows=[];
+  for(const restaurant of restaurantData){
+    if(restaurant.city!==city||(cuisine&&!clean(restaurant.cuisine).includes(cuisine)))continue;
+    const matches=(dishesByRestaurant.get(restaurant.id)??[])
+      .map(dish=>({dish,score:queryScore(args.query,dish,restaurant)})).filter(row=>row.score>=0);
+    if(!matches.length)continue;
+    rows.push({restaurant:guestRestaurant(restaurant,profile,matches.map(row=>row.dish)),
+      score:Math.max(...matches.map(row=>row.score))});
+  }
+  rows.sort((a,b)=>Number(b.restaurant.is_open)-Number(a.restaurant.is_open)||b.score-a.score||
+    b.restaurant.rating-a.restaurant.rating||a.restaurant.name.localeCompare(b.restaurant.name));
+  return {city,...guestBasis,restaurants:rows.slice(0,limit).map(row=>row.restaurant)};
+}
+export function guestMenu(id,args) {
+  const city=guestCity(args.city), profile={city}, restaurant=restaurantsById.get(idKey(id));
+  if(!restaurant||restaurant.city!==city)fail('RESTAURANT_NOT_FOUND','Restaurant not found in this city.');
+  const limit=number(args.limit,'result limit',{min:1,max:50,integer:true})??25;
+  const dishes=dishesByRestaurant.get(restaurant.id)??[];
+  const travel=travelFor(restaurant,profile);
+  return {city,...guestBasis,restaurant:guestRestaurant(restaurant,profile,dishes),
+    dishes:dishes.slice(0,limit).map(d=>{
+      const projected=publicDish(d,restaurant,profile,travel);
+      return {...projected,...quoteBasket(paise(d.price),travel.distance_km),
+        eta_minutes:restaurant.is_open?projected.eta_minutes:null,
+        available_now:restaurant.is_open===true};
+    }),
+  };
+}
 function options(args,state) {
   const replacingId = idKey(read(args,'replace_dish_id','replaceDishId'));
   const replacing = state?.items.find(item => item.dish_id === replacingId);
@@ -168,8 +217,8 @@ function options(args,state) {
     fail('INVALID_INPUT','Price or spice filters are inconsistent.');
   }
   const sort = read(args,'sort');
-  if (sort !== undefined && !['cheapest','fastest'].includes(sort)) {
-    fail('INVALID_INPUT','Sort must be cheapest or fastest.');
+  if (sort !== undefined && !['cheapest','fastest','highest_rated'].includes(sort)) {
+    fail('INVALID_INPUT','Sort must be cheapest, fastest, or highest_rated.');
   }
   return {
     query:read(args,'query','q','dish_name','dishName'), cuisine:read(args,'cuisine'),
@@ -231,8 +280,13 @@ function searchRank(filters) {
   if (!filters.sort) return ranked;
   const total = entry => filters.basketAware ? entry.dish.estimated_cart_total : entry.dish.total;
   const eta = entry => filters.basketAware ? entry.dish.estimated_cart_eta_minutes : entry.dish.eta_minutes;
-  return (a,b) => (filters.sort==='cheapest' ? total(a)-total(b) || eta(a)-eta(b) :
-    eta(a)-eta(b) || total(a)-total(b)) || ranked(a,b);
+  return (a,b) => {
+    const byTotal = total(a)-total(b), byEta = eta(a)-eta(b);
+    const byRating = b.dish.rating-a.dish.rating;
+    if (filters.sort==='cheapest') return byTotal || byEta || ranked(a,b);
+    if (filters.sort==='fastest') return byEta || byTotal || ranked(a,b);
+    return byRating || byTotal || byEta || ranked(a,b);
+  };
 }
 function search(state, args) {
   const policy = policyOf(state, args), filters = options(args,state);

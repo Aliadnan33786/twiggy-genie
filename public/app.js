@@ -10,6 +10,7 @@ const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR
 let profile, mode = 'login', queuedDraft = '', currentOrder = null;
 let accountVersion = 0, activeChat, leaving = false;
 let latestCart, manualQuote, cartOperation, menuRequest = 0, paymentMethod = 'upi', cancelReview;
+let currentScreen = 'restaurants', loadedCatalogue = '', readyCatalogue = false, cataloguePending = false;
 let tracker = 0, lastStatus = null;
 const CHAT_TIMEOUT_MS = 24000;
 function stopTracking() { clearTimeout(tracker); tracker = 0; }
@@ -98,6 +99,7 @@ function account(p) {
     if ($('support').open) $('support').close();
   }
   void loadHistory();
+  if (profile && readyCatalogue) showScreen(true);
 }
 function clearAccount(message) {
   const oldChat = activeChat;
@@ -116,7 +118,8 @@ function clearAccount(message) {
   dom.messages.replaceChildren();
   $('order-card').hidden = true;
   menuRequest++; cartOperation = null; manualQuote = null; latestCart = null; cancelReview = null; paymentMethod = 'upi';
-  $('menu-results').replaceChildren(); $('menu-query').value = ''; $('menu-submit').disabled = false;
+  $('menu-results').replaceChildren(); $('venue-results').replaceChildren(); $('venue-status').textContent = '';
+  $('menu-query').value = ''; $('menu-submit').disabled = false; loadedCatalogue = '';
   setNotice('menu-status','Search or browse what’s available in your city.');
   setNotice('cart-status','');
   $('order-state').textContent = '';
@@ -130,6 +133,7 @@ function clearAccount(message) {
   if ($('cart-sheet').open) $('cart-sheet').close();
   renderCart();
   if (message) bubble('genie', message);
+  if (readyCatalogue) showScreen(true);
 }
 const accountChanges = (() => {
   try { return typeof window.BroadcastChannel === 'function' ? new window.BroadcastChannel('twiggy-account') : null; }
@@ -205,9 +209,12 @@ function recommendationCards(parent, suggestions) {
     title.append(el('span', 'rec-number', item.option), el('span', 'rec-name', item.name));
     button.append(title);
     if (item.restaurant_name) button.append(el('span', 'rec-restaurant', item.restaurant_name));
+    const featureLabel = item.comparison_label ?? item.mood_label;
+    if (typeof featureLabel === 'string') button.append(el('span','rec-comparison',featureLabel));
     const details = el('div', 'rec-meta');
     details.append(el('span', 'rec-price', currency(item.total) + ' incl. fees'));
     if (isNumber(item.eta_minutes)) details.append(el('span', null, item.eta_minutes + ' min'));
+    if (isNumber(item.rating)) details.append(el('span',null,'★ ' + Number(item.rating).toFixed(1)));
     if (Number(item.quantity) > 1) details.append(el('span', null, 'Qty ' + Number(item.quantity)));
     button.append(details, el('span', 'rec-arrow', 'Preview option'));
     button.addEventListener('click', () => {
@@ -262,18 +269,18 @@ async function editCart(method, route, data, menuLabel) {
   disableRecommendations();
   clearQuote();
   setNotice('cart-status','Updating your cart…');
-  if (menuLabel) setNotice('menu-status','Adding to your cart…');
+  if (menuLabel) setNotice(currentScreen === 'menu' ? 'venue-status' : 'menu-status','Adding to your cart…');
   try {
     const result = await api(route,method,data);
     if (!manualCurrent(task)) return;
     renderCart(result.cart);
     setNotice('cart-status','Cart updated.');
-    if (menuLabel) setNotice('menu-status',menuLabel + ' added to your cart.');
+    if (menuLabel) setNotice(currentScreen === 'menu' ? 'venue-status' : 'menu-status',menuLabel + ' added to your cart.');
   } catch(error) {
     if (manualCurrent(task)) {
       renderCart(latestCart);
       setNotice('cart-status',error.message,true);
-      if (menuLabel) setNotice('menu-status',error.message,true);
+      if (menuLabel) setNotice(currentScreen === 'menu' ? 'venue-status' : 'menu-status',error.message,true);
     }
   } finally { finishManual(task); }
 }
@@ -365,6 +372,7 @@ async function placeManual(quote) {
     renderOrder(result.order);
     void loadHistory();
     if ($('cart-sheet').open) $('cart-sheet').close();
+    navigate('#orders');
     $('order-card').scrollIntoView({block:'nearest'});
   } catch(error) {
     if (!manualCurrent(task)) return;
@@ -374,65 +382,190 @@ async function placeManual(quote) {
     const check = button('Check recent orders','ghost recovery-button',() => {
       if (!profile) return;
       if ($('cart-sheet').open) $('cart-sheet').close();
+      navigate('#orders');
       void loadHistory(); $('order-history').scrollIntoView({block:'nearest'});
     });
     dom.cart.append(check);
   } finally { finishManual(task); }
 }
+function routeScreen() {
+  const hash = location.hash.slice(1);
+  if (hash.startsWith('menu-') && catalogId(hash.slice(5))) return {screen:'menu',id:hash.slice(5)};
+  if (hash === 'chat' || hash === 'genie') return {screen:'chat'};
+  if (hash === 'orders' || hash === 'cart') return {screen:'orders'};
+  return {screen:'restaurants',hash};
+}
+function navigate(hash) {
+  if (location.hash !== hash) history.pushState(null,'',hash);
+  showScreen();
+}
+function showScreen(refresh = false) {
+  const route = routeScreen();
+  const changed = currentScreen !== route.screen;
+  if (changed) {
+    menuRequest++;
+    if (cataloguePending) loadedCatalogue = '';
+    cataloguePending = false;
+    $('menu-submit').disabled = false;
+  }
+  currentScreen = route.screen;
+  for (const panel of document.querySelectorAll('[data-screen-panel]')) panel.hidden = panel.dataset.screenPanel !== currentScreen;
+  const active = currentScreen === 'menu' ? 'restaurants' : currentScreen;
+  for (const link of document.querySelectorAll('[data-nav]')) {
+    if (link.dataset.nav === active) link.setAttribute('aria-current','page');
+    else link.removeAttribute('aria-current');
+  }
+  $('guest-tools').hidden = Boolean(profile);
+  $('menu-sort').disabled = !profile;
+  $('menu-search').classList.toggle('guest-search',!profile);
+  $('browse-heading-note').textContent = profile ? 'Restaurants in ' + profile.city + ' · matched to your profile' : 'Browse the demo catalogue before signing in.';
+  if (changed) {
+    window.scrollTo({top:0,behavior:'instant'});
+    const heading = ({restaurants:'browse-title',menu:'venue-title',chat:'chat',orders:'orders-title'})[currentScreen];
+    $(heading).focus({preventScroll:true});
+  }
+  if (route.hash === 'browse') $('browse').scrollIntoView({block:'start'});
+  if (!readyCatalogue) return;
+  if (currentScreen === 'menu') {
+    const signature = 'menu:' + route.id + ':' + accountVersion + ':' + $('guest-city').value;
+    if (refresh || loadedCatalogue !== signature) {
+      loadedCatalogue = signature;
+      $('venue-title').textContent = 'Restaurant menu';
+      $('venue-meta').textContent = '';
+      $('venue-art').hidden = true;
+      $('venue-results').replaceChildren();
+      const query = new URLSearchParams({city:$('guest-city').value,limit:'25'});
+      const base = profile ? 'restaurants/' : 'catalog/restaurants/';
+      void loadMenu(base + encodeURIComponent(route.id) + '/menu' + (profile ? '' : '?' + query.toString()),'menu');
+    }
+  } else if (currentScreen === 'restaurants') {
+    const signature = 'list:' + accountVersion + ':' + $('guest-city').value;
+    if (refresh || loadedCatalogue !== signature) {
+      loadedCatalogue = signature;
+      if (refresh) $('menu-results').replaceChildren();
+      void findCatalogue(true);
+    }
+  }
+}
+window.addEventListener('hashchange',() => showScreen());
+function visibleCuisine(entry) {
+  return [entry.cuisine,entry.city].filter(Boolean).join(' · ');
+}
+function cuisineImage(cuisine) {
+  const label = typeof cuisine === 'string' ? cuisine.toLowerCase() : '';
+  const key = label.includes('biryani') ? 'biryani'
+    : label.includes('dessert') ? 'desserts'
+    : label.includes('south indian') ? 'south-indian'
+    : label.includes('north indian') ? 'north-indian' : 'thali';
+  return '/assets/category-' + key + '.webp?v=photo1';
+}
+function renderRestaurantCard(entry) {
+  const id = catalogId(entry.restaurant_id || entry.id);
+  if (!id) return null;
+  const tile = button('','restaurant-card',() => navigate('#menu-' + id));
+  tile.classList.remove('button');
+  tile.setAttribute('aria-label','View menu: ' + entry.name);
+  const top = el('span','restaurant-top');
+  const art = el('img','restaurant-art');
+  art.alt = '';
+  art.width = 52; art.height = 52;
+  art.loading = 'lazy';
+  art.decoding = 'async';
+  art.src = cuisineImage(entry.cuisine);
+  top.append(art,el('span','restaurant-title',entry.name),el('span','restaurant-badge'+(entry.is_open === false ? ' closed' : ''),entry.is_open === false ? 'Closed' : 'Open'));
+  const sub = [visibleCuisine(entry),isNumber(entry.rating) ? '★ '+Number(entry.rating).toFixed(1) : null].filter(Boolean).join(' · ');
+  const total = currency(entry.min_total);
+  const quote = [isNumber(entry.eta_minutes) && entry.is_open !== false ? entry.eta_minutes + ' min est.' : null, total ? 'From ' + total + ' incl. fees' : null].filter(Boolean).join(' · ');
+  const bottom = el('span','restaurant-bottom');
+  bottom.append(el('span','restaurant-quote',quote),el('span','restaurant-action','View menu'));
+  tile.append(top,el('span','restaurant-meta',sub),bottom);
+  return tile;
+}
 function renderMenuResults(result, mode) {
-  const area = $('menu-results'); area.replaceChildren();
+  const isMenu = mode === 'menu';
+  const area = $(isMenu ? 'venue-results' : 'menu-results');
+  const status = isMenu ? 'venue-status' : 'menu-status';
+  area.replaceChildren();
+  if (isMenu) {
+    const venue = result?.restaurant || {};
+    const art = $('venue-art');
+    art.src = cuisineImage(venue.cuisine);
+    art.hidden = false;
+    $('venue-title').textContent = venue.name || 'Restaurant menu';
+    $('venue-meta').textContent = [visibleCuisine(venue),isNumber(venue.rating) ? '★ '+Number(venue.rating).toFixed(1) : null,venue.is_open === false ? 'Closed' : 'Open'].filter(Boolean).join(' · ');
+  }
   const entries = mode === 'restaurants' ? result?.restaurants : result?.dishes;
-  if (!Array.isArray(entries) || !entries.length) { setNotice('menu-status','No matching dishes with your current preferences. Try a different search.'); return; }
-  setNotice('menu-status',mode === 'restaurants' ? 'Available restaurants' : mode === 'menu' ? (result.restaurant?.name || 'Restaurant menu') : 'Matching dishes');
+  if (!Array.isArray(entries) || !entries.length) { setNotice(status,profile ? 'No matches with your current preferences. Try another search.' : 'No catalogue matches here. Try another city or search.'); return; }
+  setNotice(status,mode === 'restaurants' ? entries.length + ' restaurants' + (profile ? ' matching your profile' : ' in ' + ($('guest-city').value || 'this city'))
+    : isMenu ? (profile ? 'Choose items to add. Final fees are shown in your cart.' : 'Preview menu · sign in to add dishes.') : 'Matching dishes');
   for (const entry of entries) {
-    const price = currency(entry.price), total = currency(mode === 'restaurants' ? entry.min_total : entry.total);
+    if (mode === 'restaurants') {
+      const tile = renderRestaurantCard(entry);
+      if (tile) area.append(tile);
+      continue;
+    }
+    const price = currency(entry.price), total = currency(entry.total);
     const eta = isNumber(entry.eta_minutes) ? entry.eta_minutes + ' min estimated' : '';
     const tile = el('article','menu-tile');
     tile.append(el('h3',null,entry.name));
     const diet = entry.jain_friendly === true ? 'Jain-friendly' : ({veg:'Vegetarian',nonveg:'Non-vegetarian',egg:'Contains egg',eggetarian:'Contains egg'})[entry.veg_type];
-    const meta = mode === 'restaurants' ? [entry.cuisine,eta,total ? 'From ' + total + ' incl. fees' : null]
-      : [entry.restaurant_name,diet,eta,price ? price + ' item price' : null,total ? total + ' est. incl. fees' : null];
+    const meta = [isMenu ? null : entry.restaurant_name,diet,eta,price ? price + ' item price' : null,total ? total + ' est. incl. fees' : null];
     tile.append(el('p',null,meta.filter(Boolean).join(' · ')));
-    if (mode !== 'restaurants') {
-      const id = catalogId(entry.dish_id || entry.id);
-      if (id && result.restaurant?.is_open !== false) {
-        const add = button('Add','primary',() => void editCart('POST','cart/items',{dish_id:id,quantity:1},entry.name));
-        add.setAttribute('aria-label','Add ' + entry.name);
-        tile.append(add);
-      }
+    const id = catalogId(entry.dish_id || entry.id);
+    if (id && result.restaurant?.is_open !== false) {
+      const add = button(profile ? 'Add' : 'Sign in to add','primary',() => {
+        if (profile) void editCart('POST','cart/items',{dish_id:id,quantity:1},entry.name);
+        else openAuth();
+      });
+      add.setAttribute('aria-label',(profile ? 'Add ' : 'Sign in to add ') + entry.name);
+      tile.append(add);
     }
-    if (mode !== 'menu') {
-      const rid = catalogId(entry.restaurant_id || (mode === 'restaurants' ? entry.id : null));
-      if (rid) tile.append(button('View menu','ghost',() => void loadMenu('restaurants/' + encodeURIComponent(rid) + '/menu','menu')));
+    if (!isMenu) {
+      const rid = catalogId(entry.restaurant_id);
+      if (rid) tile.append(button('View menu','ghost',() => navigate('#menu-' + rid)));
     }
     area.append(tile);
   }
 }
 async function loadMenu(route, mode) {
-  if (!profile) { openAuth(); setNotice('menu-status','Sign in to browse menu items in your city.'); return; }
+  const isMenu = mode === 'menu', panel = isMenu ? 'menu' : 'restaurants';
+  const status = isMenu ? 'venue-status' : 'menu-status';
   const request = ++menuRequest, version = accountVersion;
-  $('menu-submit').disabled = true;
-  setNotice('menu-status','Loading menus…');
+  cataloguePending = true;
+  if (!isMenu) $('menu-submit').disabled = true;
+  setNotice(status,isMenu ? 'Loading menu…' : 'Finding restaurants…');
   try {
     const result = await api(route);
-    if (request !== menuRequest || version !== accountVersion) return;
+    if (request !== menuRequest || version !== accountVersion || currentScreen !== panel) return;
     renderMenuResults(result,mode);
   } catch(error) {
-    if (request === menuRequest && version === accountVersion) setNotice('menu-status',error.message,true);
+    if (request === menuRequest && version === accountVersion && currentScreen === panel) {
+      setNotice(status,profile ? error.message : 'Couldn’t load this catalogue. Try another search or sign in.',true);
+    }
   } finally {
-    if (request === menuRequest && version === accountVersion) $('menu-submit').disabled=false;
+    if (request === menuRequest && version === accountVersion && currentScreen === panel) {
+      cataloguePending = false; $('menu-submit').disabled = false;
+    }
   }
 }
-$('menu-search').addEventListener('submit',event => {
-  event.preventDefault();
-  const text=$('menu-query').value.trim();
-  const mode=$('menu-kind').value === 'restaurant_name' ? 'restaurants' : 'dishes';
-  const params=new URLSearchParams({limit:'12'});
-  if (text) params.set(mode === 'restaurants' ? 'restaurant_name' : 'query',text);
-  const sort=$('menu-sort').value;
-  if (sort) params.set('sort',sort);
-  void loadMenu('restaurants?' + params.toString(),mode);
-});
+function findCatalogue(defaultList = false) {
+  const text = defaultList ? '' : $('menu-query').value.trim();
+  const kind = defaultList ? 'restaurants' : $('menu-kind').value === 'restaurant_name' ? 'restaurants' : 'dishes';
+  if (!profile && kind === 'dishes') {
+    setNotice('menu-status','Sign in for dish search matched to your food preferences.');
+    openAuth(); return;
+  }
+  const params=new URLSearchParams({limit:'25'});
+  if (text) params.set(profile ? (kind === 'restaurants' ? 'restaurant_name' : 'query') : 'query',text);
+  if (!profile) params.set('city',$('guest-city').value || 'Bengaluru');
+  const sort = defaultList ? '' : $('menu-sort').value;
+  if (sort && profile) params.set('sort',sort);
+  return loadMenu((profile ? 'restaurants?' : 'catalog/restaurants?') + params.toString(),kind);
+}
+$('menu-search').addEventListener('submit',event => { event.preventDefault(); void findCatalogue(); });
+$('menu-kind').addEventListener('change',() => { $('menu-query').placeholder = $('menu-kind').value === 'restaurant_name' ? 'Search for a restaurant' : 'Search dishes, e.g. masala dosa'; });
+$('guest-city').addEventListener('change',() => { loadedCatalogue=''; void findCatalogue(true); });
+$('guest-signin').addEventListener('click',openAuth);
 function renderCart(cart, preview) {
   latestCart = cart;
   const rows = cart?.items || cart?.lines || (Array.isArray(cart) ? cart : []);
@@ -513,6 +646,7 @@ function orderId(order) {
 const orderStatus = order => String(order?.status || order?.state || '').toLowerCase().replaceAll('_', ' ');
 const displayStatus = status => status ? status[0].toUpperCase() + status.slice(1) : 'Status unavailable';
 function draftMessage(text) {
+  navigate('#chat');
   dom.input.value = text;
   $('chat').scrollIntoView({block:'start'});
   dom.input.focus({preventScroll:true});
@@ -799,6 +933,7 @@ function offerRecovery(error, reason, message, checkoutRisk) {
   if (checkoutRisk) {
     const check = button('Check recent orders','ghost recovery-button', () => {
       if (!profile) return;
+      navigate('#orders');
       void loadHistory();
       $('order-history').scrollIntoView({block:'nearest'});
     });
@@ -848,6 +983,7 @@ async function submitChat(message) {
     if ('cart' in result) renderCart(result.cart, result.preview);
     if (result.order) {
       renderOrder(result.order);
+      reply.append(button('View in Orders','ghost order-link',() => navigate('#orders')));
       if (!['delivered','cancelled'].includes(orderStatus(result.order))) void loadHistory();
     }
     if (result.preview) {
@@ -884,6 +1020,7 @@ $('chat-form').addEventListener('submit', e => {
 const mobile = window.matchMedia('(max-width: 650px)');
 function openCart() {
   if (!mobile.matches) {
+    navigate('#orders');
     $('cart').scrollIntoView({block:'nearest'});
     $('cart-title').setAttribute('tabindex', '-1');
     $('cart-title').focus({preventScroll:true});
@@ -896,6 +1033,7 @@ function openCart() {
 }
 $('open-cart').addEventListener('click', openCart);
 $('menu-cart').addEventListener('click', openCart);
+$('venue-cart').addEventListener('click', openCart);
 $('close-cart').addEventListener('click', () => $('cart-sheet').close());
 $('cart-sheet').addEventListener('close', () => $('cart-home').append($('cart')));
 mobile.addEventListener('change', event => { if (!event.matches && $('cart-sheet').open) $('cart-sheet').close(); });
@@ -1121,7 +1259,9 @@ function bootstrapAccount() {
       account(r.profile);
       if (r.cart) renderCart(r.cart, r.preview);
     }
-  }).catch(() => {});
+  }).catch(() => {}).finally(() => {
+    if (!readyCatalogue) { readyCatalogue = true; showScreen(true); }
+  });
 }
 window.addEventListener?.('pagehide', event => {
   if (event.persisted && profile) clearAccount('Your previous chat was cleared. Continue with this browser session.');
@@ -1131,6 +1271,7 @@ window.addEventListener?.('pageshow', event => {
   if (profile) clearAccount('Your previous chat was cleared. Continue with this browser session.');
   bootstrapAccount();
 });
+showScreen();
 bootstrapAccount();
 api('catalog/cities').then(r => {
   for (const option of (r.cities || [])) {
@@ -1139,5 +1280,10 @@ api('catalog/cities').then(r => {
     const node = document.createElement('option');
     node.value = name;
     $('cities').append(node);
+    if (!Array.from($('guest-city').options).some(option => option.value === name)) {
+      const city = document.createElement('option');
+      city.value = name; city.textContent = name;
+      $('guest-city').append(city);
+    }
   }
 }).catch(() => {});

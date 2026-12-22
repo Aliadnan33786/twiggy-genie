@@ -226,6 +226,46 @@ function paymentIntent(s) {
   if (labels.length !== 1) return {info:true};
   return {method:labels[0]};
 }
+const moodThemes = {
+  movie:{label:'Movie snacks',names:/\b(?:samosa|pakor[ae]|chaat|vada|pav|momos?|roll|wrap|sandwich|noodles|dosa|idli|tikka)\b/i,description:'snack-style names in the menu'},
+  comfort:{label:'Comfort food',names:/\b(?:khichdi|dal|rice|soup|idli|sambar|upma|dosa|porridge)\b/i,description:'familiar menu choices such as khichdi, dal, rice or idli'},
+  date:{label:'Date night',names:/\b(?:paneer|tikka|biryani|thali|curry|salad|dosa|noodles|bowl)\b/i,description:'dinner-style names in the menu'},
+  party:{label:'Food for friends',names:/\b(?:biryani|dosa|idli|chaat|noodles|momos?|roll|wrap|tikka|pizza|sandwich|thali|pav|samosa)\b/i,description:'meal and snack names that are available in multiple portions'},
+};
+const groupSizePhrase = new RegExp(`\\b(${nword})\\s+(?:of us|people|guests|diners|adults|log(?:on)?)\\b|\\b(?:we are|there are|group of|hum log)\\s+(${nword})\\b|\\bfor\\s+(${nword})(?:\\s+friends\\b|(?=\\s*(?:$|[,.!?]|under\\b|within\\b|up to\\b|total\\b|including\\b|max\\b|no more than\\b|at most\\b)))`,'i');
+function moodContext(s,local,draft) {
+  // An actual order or explicitly named dish stays in the regular order flow.
+  if (local.query || local.dish_id || !['order','search','unknown','clarify'].includes(local.intent)
+      || /^(?:(?:please|can you|could you|i (?:want|need|would like) to|i'd like to)\s+)*(?:order|add|buy|get me|check ?out|place)\b/i.test(s)) return undefined;
+  const theme = /\b(?:movie|film night|binge(?:-watch)?|game night|watch party|match night)\b/i.test(s) ? 'movie'
+    : /\b(?:comfort(?:ing)?|tired|exhausted|co[sz]y|long day|thak gay[ai])\b/i.test(s) ? 'comfort'
+    : /\b(?:date night|dinner date|romantic dinner)\b/i.test(s) ? 'date'
+    : /\b(?:party|friends over|with friends|get[ -]together|potluck|group meal|group hangout)\b/i.test(s) ? 'party' : undefined;
+  const people = s.match(groupSizePhrase);
+  const bare = draft && !draft.size ? s.match(new RegExp(`^(${nword})[.! ]*$`,'i'))?.[1] : undefined;
+  const counted = people?.[1] ?? people?.[2] ?? people?.[3] ?? bare;
+  const explicitSize = counted ? asNumber(counted) : undefined;
+  const each = /\b(?:per (?:person|head|plate|portion|guest)|each|a head|har (?:insaan|person)|per person ka)\b/i.test(s);
+  const total = /\b(?:total|all[ -]in|for (?:all of )?us all|group budget|sab mil[a-z]* ke|including (?:everything|fees|delivery))\b/i.test(s);
+  const resuming = !theme && !!draft && (!!counted || each || total || local.max_price != null);
+  if (!theme && !resuming && !(explicitSize && catalogueTopic.test(s))) return undefined;
+  const key = theme ?? (resuming ? draft.key : 'party');
+  const group = key==='party' || !!counted || !!(resuming && draft.group) || each ||
+    /\b(?:of us|we are|group|with friends|friends over|for everyone)\b/i.test(s);
+  const size = explicitSize ?? (resuming ? draft.size : undefined);
+  const explicitSplit = s.match(new RegExp(`\\b${amountPattern}\\s*(?:rupees|rs\\.?|inr)?\\s*(?:each|per (?:person|head|plate|portion|guest)|total|all[ -]in)\\b`,'i'));
+  const budget = local.max_price ?? (explicitSplit ? moneyValue(explicitSplit[1]) : undefined) ?? (resuming ? draft.budget : undefined);
+  const basis = each ? 'each' : total ? 'total' : (resuming ? draft.basis : undefined);
+  return {
+    key,group,size,budget,basis,
+    inherited:resuming ? draft.filters : undefined,
+    filters:compact({
+      ...((resuming && draft.filters) || {}),
+      ...compact({diet:local.diet,max_eta:local.max_eta,cuisine:local.cuisine,restaurant:local.restaurant,
+        restaurant_id:local.restaurant_id,spice_min:local.spice_min,spice_max:local.spice_max}),
+    }),
+  };
+}
 function parse(s) {
   const medium = /\bmedium spicy\b/.test(s);
   const mild = /\b(?:not (?:too )?spicy|less spicy|mild|(?:kam|thoda kam) teekh[aoi]|(?:kam|thoda kam) tikh[aoi]|zyada (?:teekha|tikha|spicy) nahi|non spicy)\b/.test(s);
@@ -233,7 +273,7 @@ function parse(s) {
   const dish = dishQuery(s);
   const cu = Object.entries(cuisines).find(([k]) => new RegExp(`\\b${k}\\b`).test(s))?.[1];
   const namedRestaurant = s.match(new RegExp(
-    `\\bfrom\\s+([a-z][a-z\\d '&-]{2,48}?)(?=[,.!?;]|$|\\s+(?:(?:for\\s+)?(?:${capWords}|within|without|no|with|please|including|delivered|delivery)\\b|for\\s+(?:${currencyPattern}\\s*|\\d+\\b)))`, 'i',
+    `\\bfrom\\s+([a-z][a-z\\d '&-]{2,48}?)(?=[,.!?;]|$|\\s+(?:(?:for\\s+)?(?:${capWords}|within|without|no|with|please|including|delivered|delivery)\\b|for\\s+(?:${currencyPattern}\\s*|${nword}\\b|(?:a\\s+)?(?:movie|film|date|game|party|group)\\b)))`, 'i',
   ))?.[1]?.trim();
   const restaurantId = s.match(/\b(r\d{3,5})\b/i)?.[1]?.toUpperCase();
   const dishId = s.match(/\b(d\d{3,5})\b/i)?.[1]?.toUpperCase();
@@ -246,9 +286,14 @@ function parse(s) {
   const maxEta = timeCap(s);
   const cheap = /\b(?:cheapest|lowest (?:all[ -]in |total |payable )?(?:price|cost|total)|least expensive|sabse sast[aei])\b/i.test(s);
   const fast = /\b(?:fastest|quickest|lowest (?:eta|delivery time)|sabse jald[iy]|sabse jaldi aa)\b/i.test(s);
-  const sort = cheap && fast ? 'ambiguous' : cheap ? 'cheapest' : fast ? 'fastest' : undefined;
+  const rated = /\b(?:highest[ -]rated|best[ -]rated|top[ -]rated|highest (?:dish )?rating)\b/i.test(s);
+  const sort = Number(cheap)+Number(fast)+Number(rated)>1 ? 'ambiguous' :
+    cheap ? 'cheapest' : fast ? 'fastest' : rated ? 'highest_rated' : undefined;
+  const explicitCompare = /\b(?:compare|comparison|versus|vs\.?|muqabala)\b/i.test(s) &&
+    (sort || dish || cu || budget != null || /\b(?:options?|choices?|picks?|dishes|menu|food|meals?|prices?|ratings?|delivery|eta)\b/i.test(s));
   let intent = historyIntent(s) ?? 'unknown';
   if (intent !== 'unknown') { /* history intents never go to the model */ }
+  else if (explicitCompare) intent = 'compare';
   else if (/^(?:hi|hello|hey|namaste|howdy|help(?: me)?|(?:what|how) can you (?:do|help)(?: me)?|what do you do|how does this work|what can i ask)[!?. ]*$/.test(s)) intent = 'help';
   else if (/^(?:(?:can you )?(?:show|list|tell me) (?:me |the |your |available )*)?(?:cuisines|menu|food categories)(?: do you (?:have|offer))?[!?. ]*$|\b(?:what|which) (?:cuisines|food categories|kinds? of food) (?:are|can|do|is)\b/.test(s)) intent = 'cuisines';
   else if (/\b(?:track (?:my|the) order|track order|where(?:'s| is) my (?:order|food)|order status|delivery status|(?:order|khana|delivery) (?:kidhar|kahan|kahaan)(?: hai| h)?|order ka status)\b/.test(s)) intent = 'track';
@@ -267,7 +312,7 @@ function parse(s) {
   // A price alone establishes the cap, not permission to select and add a dish.
   if (intent === 'order' && budget != null && !dish && !cu && !dishId && !restaurantId && !restaurant
       && !/\b(?:order|add|get me|get us|buy|i want|i need|anything|something|meal|lunch|dinner|breakfast|chahiye|laga do|laga de|mangwa|kuch)\b/.test(s)) intent = 'clarify';
-  return compact({ intent, query: dish, cuisine: cu, max_price: budget, max_eta: maxEta, sort, quantity, quantity_delta: delta, replacement, restaurant, restaurant_id: restaurantId, dish_id: dishId, diet: explicitDiet(s), allergens: extraAllergens(s), spice_min: hot ? 4 : medium ? 3 : undefined, spice_max: mild ? 2 : medium ? 3 : undefined });
+  return compact({ intent, query: dish, cuisine: cu, max_price: budget, max_eta: maxEta, sort, rated, quantity, quantity_delta: delta, replacement, restaurant, restaurant_id: restaurantId, dish_id: dishId, diet: explicitDiet(s), allergens: extraAllergens(s), spice_min: hot ? 4 : medium ? 3 : undefined, spice_max: mild ? 2 : medium ? 3 : undefined });
 }
 function parseTool(result) {
   let value = result?.structuredContent;
@@ -361,7 +406,7 @@ function scopedPlan(plan, local, profile, state) {
     max_eta: maxEta,
     diet,
     allergens: canonAllergens([...(profile.allergens ?? []), ...extras]),
-    sort: ['cheapest','fastest'].includes(local.sort ?? plan.sort) ? (local.sort ?? plan.sort) : undefined,
+    sort: ['cheapest','fastest','highest_rated'].includes(local.sort ?? plan.sort) ? (local.sort ?? plan.sort) : undefined,
     spice_min: local.spice_min ?? number(plan.spice_min, 1, 5),
     spice_max: local.spice_max ?? number(plan.spice_max, 1, 5),
     quantity: local.quantity ?? number(plan.quantity, 1, 50) ?? 1,
@@ -502,17 +547,116 @@ export async function chat({ token, profile = {}, message, baseUrl, mcpTransport
       .map((d) => ({ ...d, quoted_total: projectedTotal(d, cart, replaceItem), quoted_eta: projectedEta(d, cart, replaceItem) }))
       .filter((d) => d.quoted_total != null && (maxTotal == null || d.quoted_total <= maxTotal))
       .filter((d) => filter.max_eta == null || d.quoted_eta != null && d.quoted_eta <= filter.max_eta)
-      .sort((a,b) => filter.sort === 'cheapest' ? a.quoted_total-b.quoted_total ||
-        (a.quoted_eta ?? Infinity)-(b.quoted_eta ?? Infinity) : filter.sort === 'fastest' ?
-        (a.quoted_eta ?? Infinity)-(b.quoted_eta ?? Infinity) || a.quoted_total-b.quoted_total : 0);
+      .sort((a,b) => {
+        const byTotal = a.quoted_total-b.quoted_total;
+        const byEta = (a.quoted_eta ?? Infinity)-(b.quoted_eta ?? Infinity);
+        if (filter.sort === 'cheapest') return byTotal || byEta;
+        if (filter.sort === 'fastest') return byEta || byTotal;
+        if (filter.sort === 'highest_rated') return b.rating-a.rating || byTotal || byEta;
+        return 0;
+      });
   };
   const showPicks = (picks,filters,heading) => {
     state.options = picks.map(d=>({id:d.id,restaurant_id:d.restaurant_id,plan:{...filters,quantity:filters.quantity}}));
-    const suggestions = picks.map((d,i)=>({
+    const suggestions = picks.map((d,i)=>compact({
       option:i+1,name:d.name,restaurant_name:d.restaurant_name,total:d.quoted_total,eta_minutes:d.quoted_eta,
       veg_type:d.veg_type,spice_level:d.spice_level,quantity:filters.quantity ?? 1,
+      rating:d.comparison_label || filters.sort==='highest_rated' ? d.rating : undefined, comparison_label:d.comparison_label,
+      explanation:d.explanation, budget_headroom:d.budget_headroom, mood_label:d.mood_label,
     }));
-    return out('alternative', `${heading}\n${picks.map((d,i)=>`${i+1}. ${describe(d,!!cart.items?.length)}`).join('\n')}\nPick a number to add that option and preview the total. I haven’t changed your cart.`, {suggestions});
+    const lines = picks.map((d,i)=>d.comparison_label
+      ? `${i+1}. ${d.comparison_label}: ${describe(d,!!cart.items?.length)} · ${d.rating.toFixed(1)}/5 seeded dish rating. ${d.explanation}`
+      : `${i+1}. ${describe(d,!!cart.items?.length)}${filters.sort==='highest_rated' && Number.isFinite(d.rating) ? ` · ${d.rating.toFixed(1)}/5 seeded dish rating` : ''}`);
+    return out('alternative', `${heading}\n${lines.join('\n')}\nPick a number to add that option and preview the total. I haven’t changed your cart.`, {suggestions});
+  };
+  const compareMenu = async (filters) => {
+    const lookup = {...filters,sort:undefined,restaurant_id:filters.restaurant_id ?? cart.restaurant_id ?? undefined};
+    const axes = [
+      { key:'cheapest', label:'Lowest total', why:'lowest all-in price' },
+      { key:'fastest', label:'Fastest', why:'shortest estimated delivery time' },
+      { key:'highest_rated', label:'Highest rated', why:'highest dish rating' },
+    ];
+    // The service computes each global rank before its result limit, with
+    // identical hard constraints and current basket-aware fees on all reads.
+    const pools = await Promise.all(axes.map(async axis => (await findOptions(lookup,
+      optionFilters(lookup,{sort:axis.key,limit:75}))).filter(d =>
+        Number.isFinite(d.quoted_total) && Number.isFinite(d.quoted_eta) && Number.isFinite(d.rating))));
+    const selected = new Map();
+    const visibleKey = d => `${d.restaurant_id}:${d.name.replace(/\s*\([^)]*\)\s*$/,'').toLowerCase()}`;
+    const entry = (dish) => ({ dish, labels:[], reasons:[] });
+    for (const [i,axis] of axes.entries()) {
+      const winner = pools[i][0];
+      if (!winner) continue;
+      if (!selected.has(winner.id)) selected.set(winner.id,entry(winner));
+      selected.get(winner.id).labels.push(axis.label);
+      selected.get(winner.id).reasons.push(axis.why);
+    }
+    if (!selected.size) return ask('I couldn’t compare any dishes that fit all your limits. Want to try a different dish or cuisine?');
+    const displayed = new Set([...selected.values()].map(({dish})=>visibleKey(dish)));
+    // If one dish wins several categories, say so instead of rebranding a
+    // runner-up as a winner. Where possible, give another distinct meal.
+    while(selected.size<3) {
+      let added = false;
+      for (const [i,axis] of axes.entries()) {
+        if (selected.size>=3) break;
+        const next = pools[i].find(d=>!selected.has(d.id)&&!displayed.has(visibleKey(d)));
+        if (!next) continue;
+        selected.set(next.id,{...entry(next),labels:['Another option'],reasons:[`one of the next matches when sorting by ${axis.why}`]});
+        displayed.add(visibleKey(next));
+        added = true;
+      }
+      if (!added) break;
+    }
+    const picks = [...selected.values()].map(({dish,labels,reasons})=>{
+      const headroom = lookup.max_price == null ? undefined :
+        Math.max(0,Math.floor((lookup.max_price-dish.quoted_total)*100+1e-9)/100);
+      const room = headroom == null ? '' : headroom === 0 ? ' Exactly at your budget.' : ` ${rupees(headroom)} left in your budget.`;
+      const why = reasons.length>1 ? `${reasons.slice(0,-1).join(', ')} and ${reasons.at(-1)}` : reasons[0];
+      return {...dish,comparison_label:labels.join(' + '),explanation:`Why: ${why} among these eligible menu choices.${room}`,budget_headroom:headroom};
+    });
+    return showPicks(picks,lookup,'Here’s how your options compare. Totals include simulated fees, delivery times are estimates, and ratings are from the seeded menu:');
+  };
+  const matchMood = async (slant,filters) => {
+    const theme = moodThemes[slant.key];
+    if (slant.group && (!slant.size || slant.size < 1 || slant.size > 50 ||
+        slant.budget == null || slant.budget > 0 && !slant.basis)) {
+      state.moodDraft = {key:slant.key,group:true,size:slant.size,budget:slant.budget,basis:slant.basis,filters:slant.filters};
+      const countNeeded = !slant.size || slant.size < 1 || slant.size > 50;
+      if (countNeeded && (slant.budget == null || !slant.basis)) {
+        const price = slant.budget == null ? 'your budget' : rupees(slant.budget);
+        return ask(`How many people are eating, and is ${price} the total for everyone or per person?`);
+      }
+      if (countNeeded) return ask('How many portions should I price for the group? The maximum is 50.');
+      if (slant.budget == null) return ask('What’s your total budget for the group, including fees?');
+      return ask(`Is ${rupees(slant.budget)} the total for everyone or the budget per person?`);
+    }
+    delete state.moodDraft;
+    const lookup = {...filters,sort:'cheapest',restaurant_id:filters.restaurant_id ?? cart.restaurant_id ?? undefined,
+      quantity:slant.group ? slant.size : (filters.quantity ?? 1)};
+    if (lookup.max_price != null && lookup.max_price < 1) {
+      return ask(`No menu options fit your ${rupees(lookup.max_price)} total cap, including fees.`);
+    }
+    const matches = (await findOptions(lookup,optionFilters(lookup,{limit:75})))
+      .filter(d=>theme.names.test(d.name));
+    const shown = new Set();
+    const picks = matches.filter(d=>{
+      const visible = d.name.replace(/\s*\([^)]*\)\s*$/,'').toLowerCase();
+      if (shown.has(visible)) return false;
+      shown.add(visible);
+      return true;
+    }).slice(0,3).map(d=>({
+      ...d,mood_label:theme.label,
+      explanation:slant.group ? `Quoted for ${lookup.quantity} portions from one restaurant, with fees applied once.` :
+        `Picked by menu name for ${theme.label.toLowerCase()}, not by nutrition or health claims.`,
+    }));
+    if (!picks.length) {
+      const count = slant.group ? ` for ${lookup.quantity} portions` : '';
+      return ask(`I couldn’t find ${theme.label.toLowerCase()}${count} that fit all your limits. I haven’t changed your cart. Want to try a different food style?`);
+    }
+    const amount = lookup.max_price == null ? '' : ` up to ${rupees(lookup.max_price)} total`;
+    const basis = slant.group && slant.basis==='each' ? `Your per-person budget was applied to ${lookup.quantity} portions, within your account cap. ` : '';
+    const heading = `Mood Match · ${theme.label}. ${basis}I looked for ${theme.description}${slant.group ? ` for ${lookup.quantity} portions` : ''}${amount}, including fees:`;
+    return showPicks(picks,lookup,heading);
   };
   const tradeoffs = async (plan, { exclude, replaceItem } = {}) => {
     const hasCart = !!cart.items?.length;
@@ -577,7 +721,20 @@ export async function chat({ token, profile = {}, message, baseUrl, mcpTransport
     const payment = paymentIntent(s);
     const nutrition = nutritionWords.test(s);
     const local = parse(s);
+    const mood = !nutrition && !payment.method && !payment.info ? moodContext(s,local,state.moodDraft) : undefined;
     if (nutrition) local.intent = 'nutrition';
+    if (mood) {
+      local.intent = 'mood';
+      if (mood.group) {
+        // Do not mistake an unresolved per-person figure for a total. Only
+        // commit the hard cap when its basis and headcount are clear.
+        delete local.max_price;
+        if (mood.budget != null && mood.basis && mood.size && mood.size >= 1 && mood.size <= 50) {
+          local.max_price = Math.min(100000, mood.budget * (mood.basis==='each' ? mood.size : 1));
+        }
+        if (mood.size && mood.size >= 1 && mood.size <= 50) local.quantity = mood.size;
+      }
+    } else if (local.intent !== 'clarify' && local.intent !== 'unknown') delete state.moodDraft;
     const exclusions = excludedIngredientText(s);
     const arbitraryIngredient = /\b(?:sesame|til|till|mustard|sarson|celery|lupin|sulphites?|sulfites?|coconut|nariyal|eggplant|baingan|mushrooms?|tomato|tamatar|hing)\b/i.test(exclusions);
     const onionGarlic = /\b(?:onions?|p[yi]a+z|pyaaz|garlic|l[ae]h?sun|lasun)\b/i.test(exclusions);
@@ -606,7 +763,7 @@ export async function chat({ token, profile = {}, message, baseUrl, mcpTransport
       return out('refuse', `I can’t find an order within ${rupees(local.max_price)} total, including fees. I left your cart unchanged.`);
     }
     if (/\b(?:vegan|halal|kosher|organic)\b/i.test(s) &&
-        ['nutrition','cuisines','clarify','unknown','search','order','repeat','usual','swap'].includes(local.intent)) {
+        ['nutrition','cuisines','compare','mood','clarify','unknown','search','order','repeat','usual','swap'].includes(local.intent)) {
       scopedPlan(local,local,profile,state);
       delete state.options;
       return ask(`${nutrition ? nutritionNote+' ' : ''}Twiggy’s catalogue can’t verify that diet or sourcing requirement. I won’t suggest an unverified substitute.`);
@@ -627,7 +784,11 @@ export async function chat({ token, profile = {}, message, baseUrl, mcpTransport
         return ask(`I’ll use mock ${orderPaymentLabel(payment.method)} for the next preview. Your cart is empty. What would you like to add?`);
       }
     }
-    let plan = { ...local };
+    // “Compare options” can reuse the last browse scope, but an explicit
+    // new dish, cuisine or restaurant takes precedence over that scope.
+    const previousBrowse = local.intent==='compare' && !local.query && !local.cuisine &&
+      !local.restaurant && !local.restaurant_id && !local.dish_id ? state.options?.[0]?.plan : undefined;
+    let plan = { ...mood?.inherited,...previousBrowse,...local };
     const option = s.match(/^(?:(?:(?:option|choice|pick|choose|number|no\.?)\s*)?([1-3])|(?:the )?(first|second|third|pehl[ae]|pahl[ae]|du?osr[ae]|dusra|doosra|teesr[ae]|tisr[ae])(?: (?:one|wala|waala|option))?)(?: (?:laga do|add karo|add kar do|le lo|pakka))?[!. ]*$/);
     if (option && state.options) {
       const ordinals = { first:0, pehla:0, pehle:0, pahla:0, pahle:0, second:1, dusra:1, doosra:1, dosra:1, doosre:1, dusre:1, third:2, teesra:2, teesre:2, tisra:2, tisre:2 };
@@ -650,13 +811,18 @@ export async function chat({ token, profile = {}, message, baseUrl, mcpTransport
       filters.dish_id = plan.dish_id;
       filters.restaurant_id = plan.restaurant_id;
     }
-    if (filters.max_price != null && filters.max_price < 1 && ['order', 'search', 'preview', 'quantity', 'swap', 'repeat', 'usual'].includes(plan.intent)) {
+    if (mood?.inherited?.restaurant_id && !local.restaurant_id) filters.restaurant_id = mood.inherited.restaurant_id;
+    if (previousBrowse?.restaurant_id) filters.restaurant_id = previousBrowse.restaurant_id;
+    if (previousBrowse?.dish_id) filters.dish_id = previousBrowse.dish_id;
+    if (filters.max_price != null && filters.max_price < 1 && ['order', 'search', 'compare', 'preview', 'quantity', 'swap', 'repeat', 'usual'].includes(plan.intent)) {
       return out('refuse', `Nothing fits your ${rupees(filters.max_price)} total budget, including fees. I left your cart unchanged.`);
     }
-    if (state.unverifiedAllergy && ['order','search','nutrition','cuisines','preview','quantity','swap','repeat','usual'].includes(plan.intent)) {
+    if (state.unverifiedAllergy && ['order','search','compare','mood','nutrition','cuisines','preview','quantity','swap','repeat','usual'].includes(plan.intent)) {
       return out('refuse',unverifiedReply);
     }
     if (plan.intent === 'help') return ask(helpText);
+    if (plan.intent === 'compare') return await compareMenu(filters);
+    if (plan.intent === 'mood') return await matchMood(mood,filters);
     if (plan.intent === 'nutrition' || plan.intent === 'cuisines') {
       if (nutrition && nutritionQuestion.test(s) && local.max_price == null && !/\b(?:find|show|recommend|suggest|order|chahiye|dikhao)\b/i.test(s)) {
         return ask(`${nutritionNote} I can check actual menu prices and delivery estimates instead.`);
@@ -735,7 +901,9 @@ export async function chat({ token, profile = {}, message, baseUrl, mcpTransport
       const origin = usual && matchedUsual?.count > 1 ? 'I rebuilt your usual' : 'I rebuilt that order';
       return await preview(`${fallback}${origin} from ${past.restaurant_name} at current prices. `);
     }
-    if (local.sort === 'ambiguous' && ['order','search'].includes(plan.intent)) return ask('Should I sort by lowest total or fastest delivery? I’ll keep your other limits.');
+    if (local.sort === 'ambiguous' && ['order','search'].includes(plan.intent)) return ask(local.rated ?
+      'Should I sort by lowest total, fastest delivery, or highest rating? I’ll keep your other limits.' :
+      'Should I sort by lowest total or fastest delivery? I’ll keep your other limits.');
     if (plan.intent === 'cart') return out('cart', cartText(cart));
     if (plan.intent === 'preview') return await preview();
     if (plan.intent === 'track' || plan.intent === 'cancel') {
@@ -811,7 +979,7 @@ export async function chat({ token, profile = {}, message, baseUrl, mcpTransport
       return out('refuse', filters.restaurant ? 'I couldn’t find that restaurant and an eligible dish in your city. What other restaurant would you like?' : 'I couldn’t find a dish that meets those constraints. I haven’t changed your cart. Would you like to change the timing or choose a different dish?');
     }
     if (plan.intent === 'search') {
-      const heading = filters.sort === 'cheapest' ? 'Lowest totals with fees:' : filters.sort === 'fastest' ? 'Fastest estimated deliveries:' : 'Here are the matching dishes:';
+      const heading = filters.sort === 'cheapest' ? 'Lowest totals with fees:' : filters.sort === 'fastest' ? 'Fastest estimated deliveries:' : filters.sort === 'highest_rated' ? 'Highest dish ratings:' : 'Here are the matching dishes:';
       return showPicks(options.slice(0,3),filters,heading);
     }
     await tool('add_to_cart', { dish_id: options[0].id, quantity: filters.quantity, ...financialArgs });

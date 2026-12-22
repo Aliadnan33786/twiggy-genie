@@ -1,0 +1,218 @@
+{
+  "scope": "Local HTTP SDK + Genie with ephemeral SQLite, no hosted deployment",
+  "suites": [
+    {
+      "name": "judge",
+      "status": "PASS"
+    },
+    {
+      "name": "ranking",
+      "status": "PASS"
+    },
+    {
+      "name": "repeat-smoke",
+      "status": "PASS"
+    },
+    {
+      "name": "repeat-isolation-smoke",
+      "status": "PASS"
+    },
+    {
+      "name": "support-smoke",
+      "status": "PASS"
+    },
+    {
+      "name": "projection-smoke",
+      "status": "PASS"
+    },
+    {
+      "name": "domain-smoke",
+      "status": "PASS"
+    },
+    {
+      "name": "safety-invariants",
+      "status": "PASS"
+    },
+    {
+      "name": "security-perimeter-smoke",
+      "status": "PASS"
+    },
+    {
+      "name": "smoke",
+      "status": "PASS"
+    },
+    {
+      "name": "budget-smoke",
+      "status": "PASS"
+    },
+    {
+      "name": "concurrency-smoke",
+      "status": "PASS"
+    },
+    {
+      "name": "eval",
+      "status": "PASS"
+    },
+    {
+      "name": "guest-catalogue-smoke",
+      "status": "PASS"
+    },
+    {
+      "name": "compare-smoke",
+      "status": "PASS"
+    },
+    {
+      "name": "manual-checkout-smoke",
+      "status": "PASS"
+    },
+    {
+      "name": "mixed-mode-smoke",
+      "status": "PASS"
+    },
+    {
+      "name": "payment-chat-smoke",
+      "status": "PASS"
+    },
+    {
+      "name": "chat-stream-smoke",
+      "status": "PASS"
+    },
+    {
+      "name": "question-smoke",
+      "status": "PASS"
+    },
+    {
+      "name": "mood-smoke",
+      "status": "PASS"
+    }
+  ],
+  "passed": 21,
+  "failed": 0,
+  "judge": {
+    "mode": "local SQLite; simulated orders; deterministic Genie; official SDK HTTP MCP",
+    "attempted": 18,
+    "passed": 18,
+    "failed": 0
+  },
+  "ranking": 6,
+  "intentEval": {
+    "baseUrl": "http://127.0.0.1:47442",
+    "attempted": 40,
+    "counts": {
+      "pass": 33,
+      "fail": 0,
+      "manual-review": 7,
+      "error": 0
+    },
+    "verifiedSuccessRate": 0.825,
+    "sampleCasesWithConstraintViolation": 0,
+    "constraintViolations": 0,
+    "meanToolCalls": {
+      "average": 2.8,
+      "measured": 40
+    },
+    "meanChatMs": {
+      "average": 40.7,
+      "measured": 40
+    },
+    "meanEndToEndMs": {
+      "average": 58.15,
+      "measured": 40
+    },
+    "meanUsd": {
+      "average": 0,
+      "measured": 40
+    },
+    "modeCounts": {
+      "deterministic": 40
+    }
+  },
+  "independent": {
+    "passed": 5,
+    "failed": 0,
+    "cases": [
+      {
+        "name": "Guest catalogue six cities, 20 restaurants each, scoped public menu, protected cart",
+        "pass": true,
+        "evidence": [
+          [
+            "Bengaluru",
+            20,
+            20
+          ],
+          [
+            "Mumbai",
+            20,
+            20
+          ],
+          [
+            "Delhi",
+            20,
+            20
+          ],
+          [
+            "Hyderabad",
+            20,
+            20
+          ],
+          [
+            "Pune",
+            20,
+            20
+          ],
+          [
+            "Chennai",
+            20,
+            20
+          ]
+        ],
+        "ms": 250
+      },
+      {
+        "name": "Smart Compare exact global winners under identical cap, read-only and explainable",
+        "pass": true,
+        "evidence": {
+          "eligible": 219,
+          "minTotal": 180,
+          "minEta": 19,
+          "maxRating": 4.9
+        },
+        "ms": 190
+      },
+      {
+        "name": "Movie Mood Match quotes three portions all-in, no mutation until explicit option",
+        "pass": true,
+        "evidence": {
+          "quote": 453,
+          "qty": 3
+        },
+        "ms": 91
+      },
+      {
+        "name": "Ambiguous group pricing clarifies, retains count and strict all-in cap",
+        "pass": true,
+        "evidence": {
+          "stages": [
+            "clarify",
+            "clarify",
+            "alternative"
+          ],
+          "qty": 3,
+          "total": 453
+        },
+        "ms": 51
+      },
+      {
+        "name": "Per-person group prices multiplied only after basis known and capped by account",
+        "pass": true,
+        "evidence": {
+          "qty": 3,
+          "total": 453,
+          "accountCap": 900
+        },
+        "ms": 67
+      }
+    ]
+  },
+  "ownerBrowser": "Out of independent scope; Design ran it separately."
+}

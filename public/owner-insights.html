@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f5f1e9">
+<meta name="description" content="Read-only Twiggy owner demo: catalogue coverage, synthetic reliability, and launch experiments.">
+<title>Owner insights · Twiggy Genie</title>
+<link rel="stylesheet" href="/owner-insights.css">
+<script src="/owner-insights.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to insights</a>
+<header class="top"><div class="frame top-inner">
+  <a class="brand" href="/" aria-label="Twiggy home">
+    <span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none"><path d="M6 8h12l1 12H5L6 8Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 9V7a3 3 0 1 1 6 0v2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span> Twiggy<span class="brand-dot">.</span>
+  </a>
+  <nav class="section-nav" aria-label="Insights sections"><a href="#coverage">Coverage</a><a href="#reliability">Reliability</a><a href="#experiments">Experiments</a></nav>
+  <a class="button go-app" href="/"><span aria-hidden="true">←</span> Back to app</a>
+</div></header>
+<main id="main" class="frame">
+  <section class="hero" aria-labelledby="page-title">
+    <div class="hero-copy">
+      <p class="label">TWIGGY · PRODUCT OPERATIONS</p>
+      <h1 id="page-title">Owner <em>insights.</em></h1>
+      <p>See what the marketplace can offer, where supply is thin, and how to measure a better ordering experience.</p>
+      <p class="flag"><span aria-hidden="true"></span> Read-only demo snapshot</p>
+    </div>
+    <div class="hero-image" aria-hidden="true"></div>
+  </section>
+
+  <noscript><p class="notice">Enable JavaScript to see the seed snapshot, or <a href="/owner-insights-data.json">open the aggregate data</a>.</p></noscript>
+  <p id="load-status" class="notice" role="status">Loading the seeded catalogue snapshot…</p>
+  <div id="dashboard" hidden>
+    <section class="section" id="coverage" aria-labelledby="coverage-title">
+      <div class="section-head">
+        <div><p class="label">01 · MARKETPLACE SUPPLY</p><h2 id="coverage-title">Catalogue coverage</h2></div>
+        <label class="scope" for="city">City scope <select id="city"><option value="">All cities</option></select></label>
+      </div>
+      <p id="scope-total" class="sr-only" role="status"></p>
+      <div class="metric-grid" id="coverage-metrics"></div>
+      <div class="paired">
+        <article class="card">
+          <div class="card-top"><p class="label">RESTAURANT AVAILABILITY</p><h3>City by city</h3><p class="muted">Open and closed reflect the seed flags, not the clock or live partner status.</p></div>
+          <div class="legend"><span><b></b> Open in seed</span><span class="closed"><b></b> Closed in seed</span></div>
+          <div class="city-list" id="city-list"></div>
+        </article>
+        <article class="card action-card">
+          <div class="card-top"><p class="label">WHAT TO DO NEXT</p><h3>Supply signals</h3><p class="muted" id="signal-scope"></p></div>
+          <div id="signals" class="signals"></div>
+        </article>
+      </div>
+      <details class="card data-table" open>
+        <summary><span>City coverage table</span><small>Compare list price and prep time</small></summary>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="City coverage comparison table">
+          <table>
+            <thead><tr><th scope="col">City</th><th scope="col">Open / total</th><th scope="col">Closed</th><th scope="col">Open cuisines</th><th scope="col">Open dishes</th><th scope="col">Median list price</th><th scope="col">Median prep</th></tr></thead>
+            <tbody id="city-table"></tbody>
+          </table>
+        </div>
+        <p class="mini table-note">Medians are for dishes at seed-open restaurants. List price excludes fees. Prep time excludes travel.</p>
+      </details>
+      <div class="paired">
+        <article class="card">
+          <div class="card-top"><p class="label">MENU MIX</p><h3>Cuisine coverage</h3><p class="muted">Open dishes by restaurant cuisine, not dish-level nutrition.</p></div>
+          <div id="cuisines" class="rank-list"></div>
+        </article>
+        <article class="card">
+          <div class="card-top"><p class="label">DISCOVERY SAFETY</p><h3>Diet &amp; declared allergens</h3><p class="muted">Overlapping diet profiles among dishes at restaurants marked open.</p></div>
+          <div id="diet-list" class="diet-list"></div>
+          <label class="scope allergen" for="allergen">Declared allergen <select id="allergen"></select></label>
+          <div id="allergen-result" class="allergen-result" role="status"></div>
+          <p class="mini safety-note">No declared match does not mean allergen-free. The dataset cannot verify kitchen cross-contact or unlisted ingredients.</p>
+        </article>
+      </div>
+    </section>
+    <section class="section" id="reliability" aria-labelledby="reliability-title">
+      <div class="section-head"><div><p class="label">02 · CHECKS BEFORE LAUNCH</p><h2 id="reliability-title">Synthetic reliability</h2></div><span class="tag">Not production traffic</span></div>
+      <div id="test-metrics" class="metric-grid"></div>
+      <article class="card report">
+        <div><p class="label">LOCAL RULES-ONLY RUN</p><h3>What the tests actually say</h3><p id="test-words" class="muted"></p></div>
+        <dl class="test-stats" id="test-stats"></dl>
+      </article>
+    </section>
+  </div>
+
+  <section class="section" id="experiments" aria-labelledby="experiments-title">
+    <div class="section-head"><div><p class="label">03 · LEARN BEFORE SCALING</p><h2 id="experiments-title">Launch experiments</h2></div><span class="tag">Hypotheses, not results</span></div>
+    <div class="experiment-grid">
+      <article class="card experiment"><span class="experiment-number">01</span><h3>Make the price certain</h3><p>Show full cost before checkout. Test whether fewer customers abandon when fees and ETA arrive early.</p><dl><dt>Measure</dt><dd>Preview → confirmed order rate</dd><dt>Guardrail</dt><dd>Fee complaints and budget breaches</dd></dl></article>
+      <article class="card experiment"><span class="experiment-number">02</span><h3>Bring back the usual</h3><p>Re-quote a familiar order with today’s availability and price. Test if fewer steps encourage repeat use.</p><dl><dt>Measure</dt><dd>30-day repeat-order rate</dd><dt>Guardrail</dt><dd>Stale menus and unintended orders</dd></dl></article>
+      <article class="card experiment"><span class="experiment-number">03</span><h3>Resolve issues faster</h3><p>Use an order-linked support case with clear status. Test whether it reduces duplicate contacts and time spent.</p><dl><dt>Measure</dt><dd>Support contacts per 100 orders; median resolution time</dd><dt>Guardrail</dt><dd>Reopens and unmet escalation needs</dd></dl></article>
+      <article class="card experiment"><span class="experiment-number">04</span><h3>Keep each order economical</h3><p>Compare the rules-first path with model-backed chat. Separately account for fulfilment, fees, and support.</p><dl><dt>Measure</dt><dd>Inference cost per confirmed order; variable cost per order</dd><dt>Guardrail</dt><dd>Task success, latency and safety violations</dd></dl></article>
+    </div>
+  </section>
+  <details class="card methodology">
+    <summary><span>Data and methodology</span><small>Sources and reproducibility</small></summary>
+    <div>
+      <p>This page uses the supplied restaurant and dish files and aggregate counts from stored synthetic reports. It does not access customer profiles, orders or payments. It reports no sales, GMV, profit or live operations.</p>
+      <p>Run <code>node scripts/build-owner-insights.mjs</code> at the repo root to rebuild. <a href="/owner-insights-data.json">View the aggregate snapshot</a> for source filenames and SHA-256 fingerprints.</p>
+    </div>
+  </details>
+</main>
+<footer class="frame footer"><span>Twiggy Genie · Read-only demo</span><a href="/">Return to ordering <span aria-hidden="true">↗</span></a></footer>
+</body>
+</html>

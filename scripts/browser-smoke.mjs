@@ -10,13 +10,18 @@ try {
  const page = await browser.newPage({ viewport:{width:1366,height:900}});
  page.setDefaultTimeout(9000);
  await page.emulateMedia({reducedMotion:'reduce'}); const errors=[];page.on('pageerror',e=>errors.push(String(e)));
- const geo=()=>page.evaluate(()=>({viewport:innerWidth,body:document.documentElement.scrollWidth,columns:getComputedStyle(document.querySelector('.workspace')).gridTemplateColumns,hero:getComputedStyle(document.querySelector('.hero-image'),'::after').backgroundImage}));
+ const geo=()=>page.evaluate(()=>({viewport:innerWidth,body:document.documentElement.scrollWidth,columns:getComputedStyle(document.querySelector('#menu-results')).gridTemplateColumns,hero:getComputedStyle(document.querySelector('.hero-image'),'::after').backgroundImage}));
  await page.goto(url);
  await page.locator('#cities option').first().waitFor({state:'attached'});
- await page.waitForFunction(()=>[...document.querySelectorAll('.discovery-card img')].every(x=>x.complete&&x.naturalWidth>0)); const desktop=await geo(); assert.equal(desktop.body,1366);assert.equal(desktop.columns.split(' ').length,2);
+ await page.waitForFunction(()=>[...document.querySelectorAll('.discovery-card img')].every(x=>x.complete&&x.naturalWidth>0)); await page.locator('.restaurant-card').first().waitFor();assert.equal(await page.locator('.restaurant-card').count(),20);
+ const desktop=await geo(); assert.equal(desktop.body,1366);assert.ok(desktop.columns.split(' ').length>=3);
  if (process.env.SMOKE_SCREENSHOTS) await page.screenshot({path:process.env.SMOKE_SCREENSHOTS+'/twiggy-desktop-preview.png',fullPage:true});
- await page.setViewportSize({width:390,height:844});const mobile=await geo();assert.equal(mobile.body,390);assert.equal(mobile.columns.split(' ').length,1);
+ await page.setViewportSize({width:390,height:844});const mobile=await geo();assert.equal(mobile.body,390);assert.equal(mobile.columns.split(' ').length,2);
  if (process.env.SMOKE_SCREENSHOTS) await page.screenshot({path:process.env.SMOKE_SCREENSHOTS+'/twiggy-mobile-preview.png',fullPage:true});
+ await page.locator('.restaurant-card').first().click();
+ await page.locator('#venue-results .menu-tile').first().waitFor();
+ assert.equal(await page.locator('#restaurants-screen').isVisible(),false);
+ await page.locator('#restaurant-menu').getByRole('link',{name:/All restaurants/}).click();
  await page.locator('.discovery-card').first().click();assert.match(await page.inputValue('#message'),/North Indian/);
  await page.locator('#account').click();await page.locator('#auth-mode').click();await page.locator('[name=email]').fill('twiggy-ui-'+Date.now()+'@example.test');await page.locator('[name=password]').fill('demo12345678');await page.locator('[name=city]').fill('Bengaluru');await page.locator('[name=address]').fill('Fictional demo address');await page.locator('[name=budget]').fill('900');await page.locator('#auth-submit').click();await page.getByRole('button',{name:'Sign out'}).waitFor();
  await page.locator('#message').fill('Show me South Indian vegetarian dishes under ₹900 including fees');await page.locator('#send').click();
@@ -28,6 +33,7 @@ try {
  await page.getByText('No order placed. Your cart is still here.').waitFor();
  assert.equal(await page.locator('#order-card').isVisible(),false);
  await page.locator('#message').fill('preview order');await page.locator('#send').click();await page.locator('.review-link').nth(1).waitFor();await page.locator('#open-cart').click();await page.locator('#cart-sheet[open] .confirmation-actions').waitFor();await page.getByRole('button',{name:'Place demo order'}).click();
+ await page.getByRole('button',{name:'View in Orders',exact:true}).last().click();
  await page.locator('#order-card').waitFor();assert.match(await page.locator('#order-card').innerText(),/Placed/i);
  await page.locator('#history-list .history-card').first().waitFor();
  await page.getByRole('button',{name:'Repeat order'}).first().click();
@@ -36,6 +42,7 @@ try {
  await page.locator('#send').click();
  await page.locator('.review-link').nth(2).waitFor();
  assert.equal(await page.locator('#history-list .history-card').count(),1);
+ await page.locator('.mobile-dock [data-nav=orders]').click();
  await page.locator('#tracked-support').waitFor({timeout:55000});
  await page.locator('#tracked-support').click();
  await page.locator('#support-form').waitFor();

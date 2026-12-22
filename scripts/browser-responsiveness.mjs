@@ -33,7 +33,7 @@ let browser;
 try{
  browser=await chromium.launch({...(process.env.CHROMIUM_EXECUTABLE?{executablePath:process.env.CHROMIUM_EXECUTABLE}:{}),headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
  const page=await browser.newPage({viewport:{width:390,height:844}});page.setDefaultTimeout(9000);
- const errors=[];page.on('pageerror',error=>errors.push(String(error)));await page.goto(baseUrl);
+ const errors=[];page.on('pageerror',error=>errors.push(String(error)));await page.goto(baseUrl+'/#chat');
  await page.getByRole('button',{name:'Sign out'}).waitFor();
  const send=async text=>{await page.locator('#message').fill(text);await page.locator('#send').click();};
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390);
@@ -54,6 +54,7 @@ try{
  assert.ok(orderReads>reads);
  assert.deepEqual(posted,['sample with real tool','yes']);
  await page.setViewportSize({width:1366,height:900});
+ await page.locator('.main-nav [data-nav=chat]').click();
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),1366);
  await send('sample recovery');await page.getByText(/Couldn’t finish this request/).waitFor();
  assert.equal(await page.locator('#message').inputValue(),'sample recovery');
