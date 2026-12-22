@@ -593,7 +593,13 @@ export async function chat({ token, profile = {}, message, baseUrl, mcpTransport
     if (plan.intent === 'search') {
       const picks = options.slice(0, 3);
       state.options = picks.map((d) => ({ id: d.id, restaurant_id: d.restaurant_id, plan: { ...filters, quantity: filters.quantity } }));
-      return out('alternative', `Here are the matching dishes:\n${picks.map((d, i) => `${i + 1}. ${describe(d, !!cart.items?.length)}`).join('\n')}\nTell me an option number to add it. I haven’t changed your cart.`);
+      const suggestions = picks.map((d, i) => ({
+        option: i + 1, name: d.name, restaurant_name: d.restaurant_name,
+        total: d.quoted_total, eta_minutes: d.quoted_eta,
+        veg_type: d.veg_type, spice_level: d.spice_level,
+        quantity: filters.quantity ?? 1,
+      }));
+      return out('alternative', `Here are the matching dishes:\n${picks.map((d, i) => `${i + 1}. ${describe(d, !!cart.items?.length)}`).join('\n')}\nTell me an option number to add it. I haven’t changed your cart.`, { suggestions });
     }
     await tool('add_to_cart', { dish_id: options[0].id, quantity: filters.quantity, ...financialArgs });
     return await preview();

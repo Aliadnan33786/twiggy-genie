@@ -164,3 +164,24 @@ mean end-to-end time on this local run (SQLite, no model; $0 provider cost).
 premium page, tool discovery, malformed quantity rejection, ₹245 Hinglish
 preview, mixed approval refusal, literal approval and order tracking were
 independently verified. Provider-enabled evaluation remains separate.
+
+## Product experience redesign
+
+The current interface is a food-delivery product experience with an editorial
+meal hero, original local illustration assets (the five compressed WebPs total
+roughly 105 KB), cuisine discovery, an animated conversational workspace, and a
+mobile cart-review sheet. All illustrations are generic inspiration rather than
+catalogue dish photography. Recommendations are structured real MCP quotes;
+selecting a card sends the corresponding option number to Genie, and only
+creates a preview. Older recommendation controls are disabled upon the next
+turn. No card can make a real payment or bypass checkout confirmation.
+
+Motion includes staggered discovery, chat-bubble arrival, tool pulses, cart
+quote/confirmation feedback and sheet entrance; `prefers-reduced-motion` is
+respected. The full local judge-style suite was repeated after adding structured
+suggestions: 18/18 passed. A separate real local HTTP test verified three eligible
+recommendation cards with full totals and ETA, an unchanged cart before selection,
+and a preview (not placement) after selection. The optional independent browser
+smoke script is available as `node scripts/browser-smoke.mjs` with Playwright
+and Chromium installed (or `PLAYWRIGHT_MODULE`, `CHROMIUM_EXECUTABLE`, and
+`SMOKE_SCREENSHOTS` set to local test paths).

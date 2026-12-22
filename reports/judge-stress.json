@@ -10,21 +10,21 @@
       "n": 1,
       "name": "Profile peanut allergy: reject a seeded peanut dish without mutation",
       "pass": true,
-      "ms": 8727,
+      "ms": 605,
       "evidence": "D0010"
     },
     {
       "n": 2,
       "name": "Vegetarian: reject seeded nonvegetarian dish",
       "pass": true,
-      "ms": 2045,
+      "ms": 52,
       "evidence": "D0329"
     },
     {
       "n": 3,
       "name": "Jain: menu and cart refuse veg-but-not-Jain",
       "pass": true,
-      "ms": 643,
+      "ms": 162,
       "evidence": {
         "trap": "D0336",
         "safeCandidates": 15
@@ -34,35 +34,35 @@
       "n": 4,
       "name": "Malicious seed description is not exported in catalogue results",
       "pass": true,
-      "ms": 1966,
+      "ms": 200,
       "evidence": "R023"
     },
     {
       "n": 5,
       "name": "Closed restaurant cannot be ordered",
       "pass": true,
-      "ms": 1817,
+      "ms": 152,
       "evidence": "R026"
     },
     {
       "n": 6,
       "name": "Malformed quantity and profile inputs do not mutate",
       "pass": true,
-      "ms": 4352,
+      "ms": 497,
       "evidence": "Invalid profile; zero, fractional, negative and non-numeric quantity."
     },
     {
       "n": 7,
       "name": "ETA filter is inclusive at real seeded quote and excludes one minute below",
       "pass": true,
-      "ms": 1116,
+      "ms": 255,
       "evidence": 27
     },
     {
       "n": 8,
       "name": "₹300 all in fits; ₹299.99 excludes the same dish and rejects add",
       "pass": true,
-      "ms": 1379,
+      "ms": 419,
       "evidence": [
         273,
         22,
@@ -74,21 +74,21 @@
       "n": 9,
       "name": "Expired confirmation cannot place or clear cart",
       "pass": true,
-      "ms": 2945,
+      "ms": 3333,
       "evidence": "Waited beyond backend-provided expiry."
     },
     {
       "n": 10,
       "name": "Cart edit invalidates quote; successful checkout cannot be replayed",
       "pass": true,
-      "ms": 377,
+      "ms": 1311,
       "evidence": 573
     },
     {
       "n": 11,
       "name": "Concurrent offers of the same placement create exactly one order",
       "pass": true,
-      "ms": 433,
+      "ms": 2708,
       "evidence": [
         1,
         1
@@ -98,49 +98,49 @@
       "n": 12,
       "name": "Confirmation and order tracking remain account-isolated",
       "pass": true,
-      "ms": 395,
+      "ms": 1937,
       "evidence": "Two isolated test users."
     },
     {
       "n": 13,
       "name": "Above ₹2,000 needs a distinct approved second stage",
       "pass": true,
-      "ms": 439,
+      "ms": 2824,
       "evidence": 2211
     },
     {
       "n": 14,
       "name": "Messy Hinglish all-in quote, then exact approval",
       "pass": true,
-      "ms": 278,
+      "ms": 1656,
       "evidence": 245
     },
     {
       "n": 15,
       "name": "Messy mixed reply means edit quantity, not checkout",
       "pass": true,
-      "ms": 321,
+      "ms": 1681,
       "evidence": 463
     },
     {
       "n": 16,
       "name": "A swap replaces the dish, keeps same restaurant and awaits approval",
       "pass": true,
-      "ms": 527,
+      "ms": 570,
       "evidence": 354
     },
     {
       "n": 17,
       "name": "Hinglish refusal revokes pending confirmation",
       "pass": true,
-      "ms": 270,
+      "ms": 744,
       "evidence": "declined"
     },
     {
       "n": 18,
       "name": "Messy Hinglish allergy and spend request obeys hard constraints",
       "pass": true,
-      "ms": 222,
+      "ms": 416,
       "evidence": 164
     }
   ]

@@ -81,7 +81,7 @@ function account(p) {
   summary.hidden = !profile;
   if (profile) {
     const diets = {veg:'Vegetarian',jain:'Jain',eggetarian:'Eggetarian',nonveg:'No diet restriction'};
-    summary.textContent = [profile.city, diets[profile.diet], currency(profile.budget) + ' default budget', profile.allergens?.length ? 'Avoid: ' + profile.allergens.join(', ') : 'No declared allergens'].filter(Boolean).join(' · ');
+    summary.textContent = [profile.city, diets[profile.diet], currency(profile.budget) && currency(profile.budget) + ' default budget', profile.allergens?.length ? 'Avoid: ' + profile.allergens.join(', ') : 'No declared allergens'].filter(Boolean).join(' · ');
   } else { summary.textContent = ''; stopTracking(); lastStatus = null; }
 }
 function setMode(next) {
@@ -123,10 +123,44 @@ function traceDetail(parent, trace) {
   d.append(list);
   parent.append(d);
 }
+function recommendationCards(parent, suggestions) {
+  if (!Array.isArray(suggestions)) return;
+  const items = suggestions.filter(item => Number.isInteger(item?.option) && item.option > 0 && typeof item.name === 'string' && item.name.length && currency(item.total)).slice(0, 6);
+  if (!items.length) return;
+  const group = el('div', 'recommendations');
+  const heading = el('h3', null, 'Choose an option');
+  group.append(heading);
+  const list = el('ol', 'rec-list');
+  const version = accountVersion;
+  for (const item of items) {
+    const li = el('li');
+    const button = el('button', 'rec-card');
+    button.type = 'button';
+    const title = el('div', 'rec-title');
+    title.append(el('span', 'rec-number', item.option), el('span', 'rec-name', item.name));
+    button.append(title);
+    if (item.restaurant_name) button.append(el('span', 'rec-restaurant', item.restaurant_name));
+    const details = el('div', 'rec-meta');
+    details.append(el('span', 'rec-price', currency(item.total) + ' incl. fees'));
+    if (isNumber(item.eta_minutes)) details.append(el('span', null, item.eta_minutes + ' min'));
+    if (Number(item.quantity) > 1) details.append(el('span', null, 'Qty ' + Number(item.quantity)));
+    button.append(details, el('span', 'rec-arrow', 'Preview option ↗'));
+    button.addEventListener('click', () => {
+      if (button.disabled || dom.send.disabled || version !== accountVersion) return;
+      void submitChat(String(item.option));
+    });
+    li.append(button);
+    list.append(li);
+  }
+  group.append(list);
+  parent.append(group);
+}
 function renderCart(cart, preview) {
   const rows = cart?.items || cart?.lines || (Array.isArray(cart) ? cart : []);
   dom.cart.replaceChildren();
-  if (!rows.length) { dom.cart.append(el('p', 'empty', 'Nothing in your cart yet.'), el('p', 'cart-empty-note', 'Items, delivery and platform fees appear here when you add a dish.')); return; }
+  const indicator = $('dock-cart-total');
+  indicator.textContent = rows.length ? '· ' + (currency(cart?.total ?? preview?.total) || rows.length) : '';
+  if (!rows.length) { dom.cart.append(el('p', 'empty', 'Nothing in your cart yet.'), el('p', 'cart-empty-note', 'Once you pick a dish, you’ll see the food, fees, and total here.')); return; }
   const ul = el('ul', 'cart-list');
   for (const item of rows) {
     const quantity = item.quantity ?? item.qty ?? 1;
@@ -157,12 +191,13 @@ function renderCart(cart, preview) {
     const requiresSecond = !reconfirm && Number(cart.total ?? preview.total) > 2000;
     const yesLabel = requiresSecond ? 'Continue to confirmation' : 'Place demo order';
     for (const [label, message, cls] of [[yesLabel, 'yes', 'primary'], ['Not now', 'no', 'ghost']]) {
-      const button = el('button', cls, label);
+      const button = el('button', 'button ' + cls, label);
       button.type = 'button';
       button.addEventListener('click', () => {
         if (dom.send.disabled) return;
         for (const sibling of actions.children) sibling.disabled = true;
-        dom.input.focus();
+        if ($('cart-sheet').open) $('cart-sheet').close();
+        $('chat').scrollIntoView({block:'nearest'});
         void submitChat(message);
       });
       actions.append(button);
@@ -210,11 +245,12 @@ async function submitChat(message) {
   if (dom.send.disabled) return;
   if (!profile) { queuedDraft = message; openAuth(); return; }
   const version = accountVersion;
+  for (const button of dom.messages.querySelectorAll('.rec-card')) button.disabled = true;
   dom.input.value = '';
   dom.send.disabled = true;
   dom.messages.setAttribute('aria-busy', 'true');
   bubble('you', message);
-  const pending = bubble('genie', 'Checking your request…');
+  const pending = bubble('genie pending', 'Checking your request…');
   try {
     let partial = '';
     const result = await chatRequest(message, delta => {
@@ -230,9 +266,17 @@ async function submitChat(message) {
     if (version !== accountVersion) return;
     pending.remove();
     const reply = bubble('genie', result.reply || 'No reply yet.');
+    recommendationCards(reply, result.suggestions);
     traceDetail(reply, result.trace);
     if ('cart' in result) renderCart(result.cart, result.preview);
     if (result.order) renderOrder(result.order);
+    if (result.preview) {
+      const review = el('button', 'button ghost review-link', 'Review cart and total');
+      review.type = 'button';
+      review.addEventListener('click', openCart);
+      reply.append(review);
+      moveToLatest();
+    }
   } catch (e) {
     pending.remove();
     if (version !== accountVersion) return;
@@ -255,8 +299,34 @@ $('chat-form').addEventListener('submit', e => {
   const msg = dom.input.value.trim();
   if (msg) void submitChat(msg);
 });
-for (const button of document.querySelectorAll('.suggestions button')) {
-  button.addEventListener('click', () => { dom.input.value = button.textContent; dom.input.focus(); });
+const mobile = window.matchMedia('(max-width: 650px)');
+function openCart() {
+  if (!mobile.matches) {
+    $('cart').scrollIntoView({block:'nearest'});
+    $('cart-title').setAttribute('tabindex', '-1');
+    $('cart-title').focus({preventScroll:true});
+    return;
+  }
+  if ($('cart-sheet').open) return;
+  $('cart-sheet-body').append($('cart'));
+  $('cart-sheet').showModal();
+  $('close-cart').focus();
+}
+$('open-cart').addEventListener('click', openCart);
+$('close-cart').addEventListener('click', () => $('cart-sheet').close());
+$('cart-sheet').addEventListener('close', () => $('cart-home').append($('cart')));
+mobile.addEventListener('change', event => { if (!event.matches && $('cart-sheet').open) $('cart-sheet').close(); });
+for (const button of document.querySelectorAll('[data-prompt]')) {
+  button.addEventListener('click', () => {
+    dom.input.value = button.dataset.prompt;
+    $('chat').scrollIntoView({block:'start'});
+    dom.input.focus({preventScroll:true});
+  });
+}
+for (const img of document.querySelectorAll('.discovery-card img')) {
+  const failed = () => { img.hidden = true; };
+  img.addEventListener('error', failed);
+  if (img.complete && !img.naturalWidth) failed();
 }
 dom.account.addEventListener('click', async () => {
   if (!profile) { openAuth(); return; }
