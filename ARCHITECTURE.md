@@ -1,13 +1,17 @@
 # Twiggy Genie
 ```
-Browser (session cookie, SSE) → Genie → authenticated Streamable HTTP /mcp
-External MCP client ────────────────────────────────────────────┘
+Browser (session cookie, SSE) → Genie → official SDK linked in-memory MCP transport
+External MCP client → authenticated Streamable HTTP /mcp ────────┐
+Both → same MCP tool definitions and typed schemas ──────────────┘
 MCP + direct catalogue/order API → Commerce domain → user-scoped storage
                                                   → read-only seed catalogue
 ```
 Store PostgreSQL in deployment. SQLite is for repeatable local development. Keep a
 separate per-user chat lock so an MCP call can commit commerce state without
-holding the commerce lock open. No per-process deployment state is authoritative.
+holding the commerce lock open. Commit chat-row creation before the first tool
+call; commerce uses FOR NO KEY UPDATE for state-only writes. The linked
+SDK transport avoids a Vercel self-HTTP cold start without bypassing the tools.
+No per-process deployment state is authoritative.
 
 Cart transactions enforce user scope, visibility, diet and declared allergens,
 quantity, open status and the payable-total budget. Never infer allergy safety

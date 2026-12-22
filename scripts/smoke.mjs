@@ -69,8 +69,13 @@ try {
   assert.notEqual(aToken, bToken);
   const a = await connect(aToken);
   const b = await connect(bToken);
-  const toolNames = (await a.listTools()).tools.map(t => t.name);
-  for (const required of tools) assert.ok(toolNames.includes(required), `Missing MCP tool ${required}`);
+  const toolList = (await a.listTools()).tools;
+  const toolNames = toolList.map(t => t.name);
+  for (const required of tools) {
+    assert.ok(toolNames.includes(required), `Missing MCP tool ${required}`);
+    const data = toolList.find(t => t.name === required)?.outputSchema?.properties?.data;
+    assert.ok(data && (data.properties || data.anyOf || data.oneOf), `Missing typed output for ${required}`);
+  }
   const menu = await success(a, 'get_menu', { restaurant_id: safe.restaurant_id });
   assert.ok(JSON.stringify(menu).includes(safe.id), 'Menu missing seeded dish.');
   ok('Official SDK handshake, tool list, seeded menu');

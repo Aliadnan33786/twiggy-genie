@@ -4,9 +4,11 @@ import {fileURLToPath} from 'node:url';
 import {z} from 'zod';
 import {McpServer} from '@modelcontextprotocol/sdk/server/mcp.js';
 import {StreamableHTTPServerTransport} from '@modelcontextprotocol/sdk/server/streamableHttp.js';
+import {InMemoryTransport} from '@modelcontextprotocol/sdk/inMemory.js';
 import {authenticate,createUser,login,revokeToken,cities,withChat} from './src/store.js';
 import {execute,CommerceError} from './src/commerce.js';
 import {chat} from './src/genie.js';
+import {outputSchema} from './src/mcp-schemas.js';
 
 const app=express();
 app.disable('x-powered-by');
@@ -83,21 +85,26 @@ place_order:['Place only after user approval using confirmation_id; another appr
 track_order:['Read the simulated order status using order_id.',{order_id:str,orderId:str}],
 cancel_order:['Cancel an eligible order using order_id.',{order_id:str,orderId:str}],
 };
-app.post('/mcp',async(req,res)=>{
-  const x=await user(req,res,true);if(!x)return;
-  const origin=req.get('origin');
-  if(origin){const allowed=new Set([process.env.PUBLIC_BASE_URL,process.env.VERCEL_URL&&'https://'+process.env.VERCEL_URL,'http://localhost:6274','http://127.0.0.1:6274'].filter(Boolean));if(!allowed.has(origin))return jsonError(res,403,'Origin not allowed.');}
+// Both external HTTP clients and Genie use the same authenticated MCP tool server.
+function createMcpServerForUser(userId){
   const server=new McpServer({name:'twiggy',version:'1.0.0'});
   for(const [name,[description,spec]] of Object.entries(toolSpecs)){
-    server.registerTool(name,{description,inputSchema:shape(spec),outputSchema:{ok:z.boolean(),data:z.unknown().optional(),error:z.string().optional()}},async(args)=>{
+    server.registerTool(name,{description,inputSchema:shape(spec),outputSchema:outputSchema(name)},async(args)=>{
       try{
-        const data=await execute(x.id,name,args);
+        const data=await execute(userId,name,args);
         return {content:[{type:'text',text:JSON.stringify(data)}],structuredContent:{ok:true,data}};
       }catch(e){
         const error=publicError(e);return {content:[{type:'text',text:error}],structuredContent:{ok:false,error},isError:true};
       }
     });
   }
+  return server;
+}
+app.post('/mcp',async(req,res)=>{
+  const x=await user(req,res,true);if(!x)return;
+  const origin=req.get('origin');
+  if(origin){const allowed=new Set([process.env.PUBLIC_BASE_URL,process.env.VERCEL_URL&&'https://'+process.env.VERCEL_URL,'http://localhost:6274','http://127.0.0.1:6274'].filter(Boolean));if(!allowed.has(origin))return jsonError(res,403,'Origin not allowed.');}
+  const server=createMcpServerForUser(x.id);
   const transport=new StreamableHTTPServerTransport({sessionIdGenerator:undefined,enableJsonResponse:true});
   res.on('close',()=>{void server.close().catch(()=>{});});
   await server.connect(transport);
@@ -119,7 +126,14 @@ app.post('/api/chat',async(req,res)=>{
   function event(name,value){if(!res.writableEnded)res.write('event: '+name+'\ndata: '+JSON.stringify(value)+'\n\n');}
   if(streaming){res.set({'Content-Type':'text/event-stream; charset=utf-8','X-Accel-Buffering':'no'});res.flushHeaders();}
   try {
-    const result=await withChat(x.id,state=>chat({token:x.token,profile:x.profile,message,baseUrl,state,onTrace:streaming?(trace)=>event('tool',trace):undefined}));
+    const result=await withChat(x.id,async state=>{
+      const [clientTransport,serverTransport]=InMemoryTransport.createLinkedPair();
+      const server=createMcpServerForUser(x.id);
+      await server.connect(serverTransport);
+      try {
+        return await chat({token:x.token,profile:x.profile,message,baseUrl,state,mcpTransport:clientTransport,onTrace:streaming?(trace)=>event('tool',trace):undefined});
+      } finally { await server.close().catch(()=>{}); }
+    });
     if(streaming){event('final',result);res.end();}else res.json(result);
   }catch(e){if(streaming){event('error',{error:publicError(e)});res.end();}else throw e;}
 });

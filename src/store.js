@@ -122,8 +122,9 @@ async function openDatabase() {
           WHERE s.token_hash=${token} AND s.expires_at>${Date.now()}`)[0];
       },
       async withChat(id, fn) {
+        // Commit the FK insert before calling back into authenticated MCP.
+        await chatSql`INSERT INTO twiggy_chats(user_id,state) VALUES (${id},${chatSql.json({})}) ON CONFLICT DO NOTHING`;
         return await chatSql.begin(async tx => {
-          await tx`INSERT INTO twiggy_chats(user_id,state) VALUES (${id},${tx.json({})}) ON CONFLICT DO NOTHING`;
           const [row] = await tx`SELECT state FROM twiggy_chats WHERE user_id=${id} FOR UPDATE`;
           const result = await fn(row.state);
           await tx`UPDATE twiggy_chats SET state=${tx.json(row.state)} WHERE user_id=${id}`;
@@ -133,7 +134,7 @@ async function openDatabase() {
       async revoke(token) { await sql`DELETE FROM twiggy_sessions WHERE token_hash=${token}`; },
       async transact(id, fn) {
         return await sql.begin(async tx => {
-          const [row] = await tx`SELECT state FROM twiggy_users WHERE id=${id} FOR UPDATE`;
+          const [row] = await tx`SELECT state FROM twiggy_users WHERE id=${id} FOR NO KEY UPDATE`;
           if (!row) throw new Error('Authentication required.');
           const original = JSON.stringify(row.state);
           const result = await fn(row.state);

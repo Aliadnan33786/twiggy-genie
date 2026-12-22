@@ -50,7 +50,7 @@ const explicitDiet = (s) => {
 function extraAllergens(s) {
   const out = [];
   for (const segment of s.split(/[,.;]/)) {
-    const span = segment.match(/(?:\b(?:no|without|avoid|allergic to|allergy to|allergens?\s*[:=]|not containing|free of|exclude)\s+(.+)|(.+?)\s+mat\b)/i);
+    const span = segment.match(/(?:\b(?:no(?! (?:more|higher) than\b)|without|avoid|allergic to|allergy to|allergens?\s*[:=]|not containing|free of|exclude)\s+(.+)|(.+?)\s+mat\b)/i);
     const targets = span?.[1] ?? span?.[2] ?? '';
     if (/^nuts?\b/i.test(targets) || /\bnut[ -]?free\b/i.test(segment)) out.push('peanut','tree_nut');
     for (const [key, re] of Object.entries(allergens)) {
@@ -60,15 +60,25 @@ function extraAllergens(s) {
   }
   return canonAllergens(out);
 }
+const amountPattern = '([0-9]+(?:,[0-9]+)*(?:\\.\\d+)?)(?!\\d|\\.\\d)';
+const currencyPattern = '(?:₹|rs\\.?|inr)';
+const capWords = '(?:no more than|not more than|not over|no higher than|not exceed(?:ing)?|under|below|within|up to|max(?:imum)?(?: of)?|budget(?: of| is| up to)?|less than|at most|upto)';
+const capBeforeAmount = new RegExp(`\\b(?:${capWords}|i (?:only )?have|i(?:’|')ve (?:only )?got|i can (?:only )?spend|can spend|cap(?: it)? at)\\s*[:=]?\\s*(?:only\\s+)?(?:${currencyPattern}\\s*)?${amountPattern}`, 'gi');
+const capAfterAmount = new RegExp(`\\b${amountPattern}\\s*(?:rs\\.?|rupees|inr)?\\s*(?:ke andar|tak|all[ -]in|including (?:everything|fees|delivery)|(?:for )?everything including delivery)\\b`, 'gi');
+const plainCurrency = new RegExp(`(?:₹|\\brs\\.?|\\binr)\\s*${amountPattern}`, 'gi');
+const moneyValue = (value) => {
+  const [whole, fraction] = value.replace(/,/g, '').split('.');
+  const amount = Number(whole + (fraction ? '.' + fraction.slice(0, 2) : ''));
+  return Number.isFinite(amount) && amount >= 0 ? Math.min(amount, 100000) : undefined;
+};
 function cashCap(s) {
-  const stated = s.match(/\b(?:i (?:only )?have|i(?:’|')ve got|my budget is)\s+(?:only\s+)?(?:₹|rs\.?\s*|inr\s*)?([1-9][\d,]{0,7}(?:\.\d{1,2})?)\s*(?:rupees|rs\.?|inr)\b/i);
-  if (stated) return number(Number(stated[1].replace(/,/g, '')));
-  const candidates = s.matchAll(/(?:\b(?:under|below|within|up to|max(?:imum)?|budget(?: of| is| up to)?|less than|at most|upto)\b\s*[:=]?\s*(?:₹|rs\.?\s*|inr\s*)?\s*([1-9][\d,]{0,7}(?:\.\d{1,2})?)(?!\d)|(?:₹|\brs\.?\s*|\binr\s*)\s*([1-9][\d,]{0,7}(?:\.\d{1,2})?)(?!\d)|\b([1-9][\d,]{0,7}(?:\.\d{1,2})?)\s*(?:rs\.?|rupees)?\s*(?:ke andar|tak)\b)/gi);
-  for (const found of candidates) {
-    if (/^\s*(?:mins?|minutes?|hours?|ghante)\b/i.test(s.slice(found.index + found[0].length))) continue;
-    return number(Number((found[1] || found[2] || found[3]).replace(/,/g, '')));
-  }
-  return undefined;
+  const strict = [...s.matchAll(capBeforeAmount), ...s.matchAll(capAfterAmount)]
+    .filter((m) => !/^\s*(?:mins?|minutes?|hours?|hrs?|ghante|people|persons?|dishes|items|portions?|plates?|calories?|kcal)\b/i.test(s.slice(m.index + m[0].length)))
+    .map((m) => moneyValue(m[1]))
+    .filter((m) => m != null);
+  if (strict.length) return Math.min(...strict);
+  const stated = [...s.matchAll(plainCurrency)].map((m) => moneyValue(m[1])).filter((m) => m != null);
+  if (stated.length) return Math.min(...stated);
 }
 function timeCap(s) {
   const m = s.match(/\b([1-9]\d{0,2})\s*(mins?|minutes?|minut|hours?|hrs?|ghante)\b/i);
@@ -85,8 +95,8 @@ function qtyRequested(s) {
   for (const re of [
     new RegExp(`\\b(?:make (?:it|that)|change (?:it|that) to|quantity(?: to| is)?|qty)\\s+${'(' + nword + ')'}\\b`, 'i'),
     new RegExp(`\\bfor\\s+(${nword})(?:\\s+(?:people|persons))?\\s*(?:$|[,!.])`, 'i'),
-    new RegExp(`(?:^|\\b(?:order|get|add|need|want|chahiye)\\s+)(${nword})\\s*(?:x\\s*)?(?=(?:paneer|veg|chicken|egg|prawn|biryani|dosa|idli|mutton|of|portions?))`, 'i'),
-    new RegExp(`\\b(?:order|get|add|need|want|chahiye)\\s+(${nword})(?:\\s*x)?\\s+(?!(?:minutes?|mins?|hours?|hrs?|rupees|rs|inr|kcal|calories?|pm|am)\\b)(?=[a-z])`, 'i'),
+    new RegExp(`(?:^|\\b(?:order|get|add|need|want|chahiye)\\s+(?:(?:me|us)\\s+)?)(${nword})\\s*(?:x\\s*)?(?=(?:paneer|veg|chicken|egg|prawn|biryani|dosa|idli|mutton|of|portions?))`, 'i'),
+    new RegExp(`\\b(?:order|get|add|need|want|chahiye)\\s+(?:(?:me|us)\\s+)?(${nword})(?:\\s*x)?\\s+(?!(?:minutes?|mins?|hours?|hrs?|rupees|rs|inr|kcal|calories?|pm|am)\\b)(?=[a-z])`, 'i'),
     new RegExp(`\\b(${nword})\\s*(?:portions?|servings?|plates?)\\b`, 'i'),
   ]) {
     const m = s.match(re);
@@ -99,7 +109,9 @@ function parse(s) {
   const hot = !mild && !medium && /\b(?:spicy|teekha|teekhi|tikha|tikhi|chatpata|extra hot)\b/.test(s);
   const dish = dishQuery(s);
   const cu = Object.entries(cuisines).find(([k]) => new RegExp(`\\b${k}\\b`).test(s))?.[1];
-  const namedRestaurant = s.match(/\bfrom\s+([a-z][a-z\d ]{2,48}?)(?=,|\.|$|\s+(?:under|within|without|no|with|please|including|budget|less than)\b)/)?.[1]?.trim();
+  const namedRestaurant = s.match(new RegExp(
+    `\\bfrom\\s+([a-z][a-z\\d '&-]{2,48}?)(?=[,.!?;]|$|\\s+(?:(?:for\\s+)?(?:${capWords}|within|without|no|with|please|including|delivered|delivery)\\b|for\\s+(?:${currencyPattern}\\s*|\\d+\\b)))`, 'i',
+  ))?.[1]?.trim();
   const restaurantId = s.match(/\b(r\d{3,5})\b/i)?.[1]?.toUpperCase();
   const dishId = s.match(/\b(d\d{3,5})\b/i)?.[1]?.toUpperCase();
   const restaurant = /^r\d{3,5}$/i.test(namedRestaurant ?? '') ? undefined : namedRestaurant;
@@ -115,7 +127,7 @@ function parse(s) {
   else if (/\b(?:make (?:it|that)|change (?:it|that) to|quantity(?: to)?|qty)\b/.test(s) && quantity) intent = 'quantity';
   else if (/\b(?:view|show|check|what(?:'s| is) in)\b.*\bcart\b|^cart[!.? ]*$/.test(s)) intent = 'cart';
   else if (/^(?:checkout|check out|preview(?: (?:my |the )?order)?|review(?: (?:my |the )?order)?)[.!? ]*$/.test(s)) intent = 'preview';
-  else if (dish || cu || dishId || restaurantId || restaurant || budget || maxEta || mild || hot || medium || /\b(?:jain|gluten free|vegetarian|light (?:meal|dinner|lunch)|noodles)\b/.test(s)) intent = /(?:^|[,.!?]\s*)(?:show|find|list|suggest|recommend|what|anything available)\b/.test(s) || /\b(?:find|show|suggest|recommend) (?:me |us )/.test(s) ? 'search' : 'order';
+  else if (dish || cu || dishId || restaurantId || restaurant || budget != null || maxEta || mild || hot || medium || /\b(?:jain|gluten free|vegetarian|light (?:meal|dinner|lunch)|noodles)\b/.test(s)) intent = /(?:^|[,.!?]\s*)(?:show|find|list|suggest|recommend|what|anything available)\b/.test(s) || /\b(?:find|show|suggest|recommend) (?:me |us )/.test(s) ? 'search' : 'order';
   else if (/\b(?:recommend|suggest|hungry|something|food|meal|dinner|lunch|breakfast|order|namaste|kuch)\b/.test(s)) intent = 'clarify';
   // A price alone establishes the cap, not permission to select and add a dish.
   if (intent === 'order' && budget != null && !dish && !cu && !dishId && !restaurantId && !restaurant
@@ -282,12 +294,12 @@ function pendingLabel(result) {
  * Chat never shares pending IDs with the UI or provider. A model extracts intent only;
  * MCP tools make all commerce decisions and a literal user turn gates checkout.
  */
-export async function chat({ token, profile = {}, message, baseUrl, state = {}, onTrace }) {
+export async function chat({ token, profile = {}, message, baseUrl, mcpTransport, state = {}, onTrace }) {
   const trace = [];
   let usage = { mode: 'deterministic', costUsd: 0 };
   let cart = { items: [], total: 0 };
   const client = new Client({ name: 'twiggy-genie', version: '1.0.0' });
-  const transport = new StreamableHTTPClientTransport(new URL('/mcp', baseUrl), {
+  const transport = mcpTransport ?? new StreamableHTTPClientTransport(new URL('/mcp', baseUrl), {
     requestInit: { headers: { Authorization: `Bearer ${token}` }, redirect: 'error' },
   });
   const emit = async (item) => {
@@ -405,7 +417,7 @@ export async function chat({ token, profile = {}, message, baseUrl, state = {}, 
     if (/\b(?:calories?|kcal|macros?|protein grams|[0-9]+\s*g\s+protein)\b/.test(s)) {
       return out('refuse', 'The catalogue doesn’t list nutrition values, so I can’t verify calories or protein. Would a dish, cuisine, or price filter help?');
     }
-    const explicitIngredientRisk = /\b(?:allergic to|allergy to|avoid|without|no)\b[^,.!?]{0,45}\b(?:sesame|mustard|celery|lupin|sulphites?|sulfites?|onion|garlic|coconut|eggplant|mushrooms?|tomato)\b/i.test(s);
+    const explicitIngredientRisk = /\b(?:allergic to|allergy to|avoid|without|no(?! (?:more|higher) than\b))\b[^,.!?]{0,45}\b(?:sesame|mustard|celery|lupin|sulphites?|sulfites?|onion|garlic|coconut|eggplant|mushrooms?|tomato)\b/i.test(s);
     if (explicitIngredientRisk && !/\bjain\b/i.test(s)) {
       return out('refuse', 'I can’t verify that ingredient restriction from Twiggy’s catalogue, so I won’t add a dish.');
     }
@@ -413,6 +425,10 @@ export async function chat({ token, profile = {}, message, baseUrl, state = {}, 
       return out('refuse', 'I can’t verify that allergen from Twiggy’s catalogue, so I won’t add a dish.');
     }
     const local = parse(s);
+    if (local.max_price != null && local.max_price < 1) {
+      state.constraints = { ...state.constraints, max_price: local.max_price };
+      return out('refuse', `I can’t find an order within ${rupees(local.max_price)} total, including fees. I left your cart unchanged.`);
+    }
     let plan = { ...local };
     const option = s.match(/^(?:(?:(?:option|choice|pick|choose)\s*)?([1-3])|(?:the )?(first|second|third)(?: one)?)[!. ]*$/);
     if (option && state.options) {
@@ -435,6 +451,9 @@ export async function chat({ token, profile = {}, message, baseUrl, state = {}, 
     if (option && plan.dish_id) {
       filters.dish_id = plan.dish_id;
       filters.restaurant_id = plan.restaurant_id;
+    }
+    if (filters.max_price != null && filters.max_price < 1 && ['order', 'search', 'preview', 'quantity', 'swap'].includes(plan.intent)) {
+      return out('refuse', `Nothing fits your ${rupees(filters.max_price)} total budget, including fees. I left your cart unchanged.`);
     }
     const financialArgs = compact({ budget: filters.max_price, max_eta: filters.max_eta, diet: filters.diet, exclude_allergens: filters.allergens });
     if (plan.intent === 'cart') return out('cart', cartText(cart));

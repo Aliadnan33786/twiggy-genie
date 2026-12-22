@@ -90,3 +90,25 @@ review and zero observed constraint violations. One formerly accepted dish is
 now quoted at ₹302 with fees; the agent did not add it to a ₹300 cart. See the
 [new report](reports/local-eval-all-in.json). The earlier report documents
 the item-only build, not the current checkout.
+
+## Live demo and stress QA (December 22)
+
+- App: https://twiggy-genie-ashen-xi.vercel.app
+- Remote Streamable HTTP: https://twiggy-genie-ashen-xi.vercel.app/mcp
+- Dedicated free Neon PostgreSQL connected in Vercel Hobby. A GitLab working
+  repo is connected to the project; contest rules require a fresh public GitHub
+  repository separately.
+- External MCP clients use HTTP; Genie uses the same official SDK tool server
+  with a linked in-memory transport, avoiding the observed self-HTTP timeout.
+  MCP success output data now has a concrete schema per tool.
+- Live remote smoke verified authentication, exact fee-based price protection,
+  allergy refusal, user isolation, stale and replayed checkout IDs, and a fresh
+  second confirmation above ₹2,000. Three simultaneous checkout requests
+  created exactly one order for the duplicate pair and an independent order
+  for the other user. This is a targeted race test, not a capacity benchmark.
+- Reproduce: `BASE_URL=https://twiggy-genie-ashen-xi.vercel.app node scripts/concurrency-smoke.mjs`.
+- Local post-fix 40-intent deterministic eval: 33 verified passes (82.5%), seven
+  manual reviews, zero observed constraint violations, average 2.8 tool calls,
+  262.1 ms chat time, 403.8 ms evaluator time, $0 provider cost. See
+  [raw linked MCP eval](reports/local-eval-linked-mcp.json). Hosted LLM behavior
+  is not established by these deterministic numbers.

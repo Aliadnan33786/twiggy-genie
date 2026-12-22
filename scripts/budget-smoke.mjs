@@ -68,6 +68,13 @@ try {
   assert(exact.cart.total<=300 && exact.cart.restaurant_id==='R014');
   assert.equal(exact.cart.total,exact.cart.subtotal+exact.cart.delivery_fee+exact.cart.platform_fee);
 
+  const paraphraseToken=await create({budget:500});
+  const paraphrase=await genie('Can you get me one millet khichdi from Urban Kitchen 14 for no more than ₹300 delivered?',paraphraseToken);
+  assert(paraphrase.preview&&!paraphrase.order&&paraphrase.cart.total<=300&&paraphrase.cart.restaurant_id==='R014',JSON.stringify(paraphrase));
+  assert(paraphrase.cart.items.some(item=>/millet khichdi/i.test(item.name)));
+  const approvedParaphrase=await genie('yes',paraphraseToken);
+  assert(approvedParaphrase.order&&approvedParaphrase.order.total===paraphrase.cart.total);
+
   const token=await create({budget:1000});
   const tooMany=await genie('order 2 millet khichdi from Urban Kitchen 14 within 300 including delivery',token);
   assert(!tooMany.order&&!tooMany.cart.items.length,JSON.stringify(tooMany));
