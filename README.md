@@ -112,3 +112,15 @@ the item-only build, not the current checkout.
   262.1 ms chat time, 403.8 ms evaluator time, $0 provider cost. See
   [raw linked MCP eval](reports/local-eval-linked-mcp.json). Hosted LLM behavior
   is not established by these deterministic numbers.
+
+Official MCP Inspector CLI v2.5.0 connected to the live endpoint with an
+eval bearer token: all nine tools discovered, per-tool output data schemas
+present, search returned two candidates. Inspector schema portability check
+reported zero errors and ten warnings (five tools). A known injected fixture,
+Dosa Junction 7 (`R007`), returned its 17 eligible vegetarian peanut-free
+dishes without the hostile description. A real signed-up production user
+then previewed and confirmed a separate ₹245 all-in millet khichdi order.
+The seven manual-review rows remain conservative: an offline catalogue check
+found no matching eligible dishes for the five constrained searches, one
+nonexistent restaurant name, and the conflicting ₹400/high-value intent.
+These were not added to the automated pass count.

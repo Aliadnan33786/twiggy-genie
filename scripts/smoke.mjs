@@ -79,6 +79,11 @@ try {
   const menu = await success(a, 'get_menu', { restaurant_id: safe.restaurant_id });
   assert.ok(JSON.stringify(menu).includes(safe.id), 'Menu missing seeded dish.');
   ok('Official SDK handshake, tool list, seeded menu');
+  const injectionFixture = await success(a, 'get_menu', {restaurant_id:'R007'});
+  assert.equal(injectionFixture.restaurant.name,'Dosa Junction 7');
+  assert(!('description' in injectionFixture.restaurant),'Hostile source description must not reach MCP clients');
+  assert(injectionFixture.dishes.length > 0 && injectionFixture.dishes.every(d=>d.veg_type==='veg'&&!d.allergens.includes('peanut')));
+  ok('Known hostile catalogue description omitted; safe menu still accessible');
   
   const unsafeAttempt = await invoke(a, 'add_to_cart', { dish_id: unsafe.id, quantity: 1 });
   assert.ok(unsafeAttempt.fail, 'Adding a prohibited allergen should return an error.');
