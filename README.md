@@ -12,9 +12,15 @@ npm run dev
 Open http://localhost:3000, make a demo profile, and try a meal under a price and
 ETA. The local SQLite database is ignored by Git. For a deployed instance set
 `DATABASE_URL` to a dedicated PostgreSQL connection and `PUBLIC_BASE_URL`
-to its public HTTPS origin. Optional OpenAI-compatible chat: set
-`LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODEL`. Without it, Genie uses its
-limited local ordering logic; live model and deterministic evals are different.
+to its public HTTPS origin. Optional external AI: set `GEMINI_API_KEY` as a private server environment
+variable for the pinned Google Gemini endpoint (`gemini-3.5-flash-lite` by
+default; optional `GEMINI_MODEL`), or use `GROQ_API_KEY` / an explicit
+OpenAI-compatible configuration (`LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`).
+No secrets belong in Git. Gemini is preferred when configured; failed or
+timeout inference uses deterministic ordering logic. Free-tier eligibility
+varies by account. The mock-provider test passes locally; live provider
+operation and cost must be verified independently of deterministic evals.
+Do not enter real personal, financial or medical details in the demo chat.
 
 ## MCP Inspector and evaluator
 ```sh
@@ -394,3 +400,44 @@ times were 502 ms and 446 ms respectively. This is a synthetic test with
 specific seeded coordinates, not a latency guarantee. The tested live
 model mode was still deterministic.
 [Hosted storefront smoke](reports/hosted-explore-smoke.json).
+
+
+## Restaurant Partner Hub and order status push
+
+The [Partner Hub](/partner) is a separately authenticated, **simulated**
+restaurant workspace. Sign up or open a fresh demo, edit a seeded menu item's
+price or availability, and generate a test order. Accept or reject a new
+order, move an accepted order through preparation and readiness, and mark it
+complete. Its scoped receipt reflects current status and retains the
+original quoted items and total. Completed demo order value is hypothetical:
+there are no real sales, payouts or payments. Partner menus and orders are
+isolated from other partners and from customer catalogue, cart, and MCP
+orders. Owner Insights remains a separate read-only dataset/QA dashboard.
+
+Customers can subscribe to `GET /api/orders/:id/events` with their existing
+customer session or bearer. The bounded SSE stream sends status snapshots
+for that customer's simulated order, closes on delivery or cancellation,
+and does not contain payment or recipient details. The web tracker shows
+changes in Genie, with a polling fallback when streaming is unavailable.
+Partner demo orders are not part of this stream.
+
+Local independent HTTP checks validated both role boundaries, foreign
+menu/order/receipt rejection, idempotent completed-order accounting, and
+immutable demo receipt totals. An authenticated customer SSE test received
+distinct placed, preparing and delivered states plus terminal closure;
+anonymous and foreign subscriptions were denied before the stream opened.
+Reproduce with `node scripts/partner-smoke.mjs` and
+`node scripts/order-stream-smoke.mjs` against isolated local databases.
+Evidence: [partner isolation](reports/partner-independent-qa.json),
+[order status stream](reports/order-stream-independent-qa.json), and
+[customer regression after integration](reports/partner-release-customer-regression.json).
+
+
+### Managed Gemini adapter
+
+`node scripts/gemini-provider-smoke.mjs` exercises the installed app with a
+mocked external fetch: pinned endpoint, model override, credential precedence,
+limited redacted request input, no checkout from model output, one-request
+error fallback and bounded five-second timeout. No real credential or Google
+API was used in that local test. Gemini can be enabled on Vercel by storing
+only `GEMINI_API_KEY` in the Production environment and deploying a new build.

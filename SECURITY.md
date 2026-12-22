@@ -45,6 +45,31 @@ vulnerability absence.
   is no shared default password, global demo account or client-side
   persistent credential storage. Generated addresses and emails are fictional.
 
+## Partner isolation and order stream
+
+- The restaurant sandbox uses a separate `twiggy_partner` cookie scoped to
+  `/api/partner`, with HttpOnly, SameSite=Strict and Secure on deployment.
+  Partner endpoints ignore customer cookies and evaluator bearer tokens.
+  Partner credentials use salted scrypt; opaque sessions use random tokens
+  stored as hashes. Registered sessions expire after seven days, while one-click
+  sandbox sessions expire after 24 hours and have no reusable password.
+  Logout revokes the token. Subsequent maintenance removes expired sessions
+  and orphaned passwordless workspaces; this is not a scheduled retention SLA.
+- Partner writes inherit browser-origin and JSON request checks. Signup, login,
+  demo creation and workspace mutations have persistent rate limits. The
+  session, not the request body, selects the
+  partner's row. Menu items, practice orders and receipt lookups are restricted
+  to that row, with foreign IDs treated as not found. Partner state is separate
+  from the seeded public catalogue and customer accounts. The receipt contains
+  only practice-order data and is available only to the owning partner session.
+- Customer tracking checks order ownership before returning an SSE response and
+  revalidates the session before subsequent state changes. The no-store stream
+  sends only the owned order ID and status, not address, items or payment
+  data. Opening a stream is rate-limited per IP and per account, and its
+  server lease is bounded. A dormant stream can send heartbeats until its next
+  authorization check or deadline; heartbeats contain no order data. The
+  browser closes its connection on sign-out, account change or terminal status.
+
 ## Reproduction
 
 Use an isolated local instance, do not set production database or model
@@ -60,6 +85,7 @@ node scripts/judge-stress.mjs --report=/tmp/twiggy-judge.json
 node scripts/repeat-isolation-smoke.mjs
 node scripts/ranking-smoke.mjs
 node scripts/support-smoke.mjs
+node scripts/order-stream-smoke.mjs
 ```
 See README for browser and sample-intent tests. Browser verification covers
 tested Chromium viewports; native iOS/Android speech and permissions are not
@@ -74,7 +100,10 @@ multi-region DDoS controls. Current database model is a simulated commerce
 store, not a PCI-compliant payment service. Allergy metadata does not establish
 real-world cross-contamination safety. An external model provider requires its
 own verified authorization, quotas and separate eval. This review is not a
-certification or independent third-party penetration-test sign-off.
+certification or independent third-party penetration-test sign-off. A real
+partner integration would also require merchant verification, per-store staff
+permissions, administrative and retention controls, and auditable catalogue
+and settlement workflows. The demo kitchen has none of these powers.
 
 ## Final regression
 
@@ -101,3 +130,14 @@ Gitleaks also scanned the staged patch and the 16-commit history after the
 security fix, finding no secrets. Repeated integrated Chromium smoke after
 the final API changes passed all checkout, repeat and support flow assertions,
 with no browser JavaScript errors.
+
+### Later regression: partner sandbox and live tracking
+
+A separate local partner smoke passed five checks covering role-specific
+login/logout, partner-to-partner isolation, immutable order prices and
+receipts, valid stage transitions, cross-origin/input rejection, and isolated
+one-click workspaces. A real local SSE connection delivered all five simulated
+customer stages in about 42 seconds. The same test rejected anonymous and
+foreign orders before streaming and verified terminal cancellation and
+revocation before a further status update. These are local integration results,
+not hosted verification of the new partner or streaming paths.

@@ -1,0 +1,638 @@
+{
+  "scope": "Local HTTP, official SDK, deterministic Genie, isolated SQLite; synthetic cases only",
+  "suites": [
+    {
+      "name": "judge",
+      "status": "PASS"
+    },
+    {
+      "name": "mixed-mode-smoke",
+      "status": "PASS"
+    },
+    {
+      "name": "manual-checkout-smoke",
+      "status": "PASS"
+    },
+    {
+      "name": "guest-catalogue-smoke",
+      "status": "PASS"
+    },
+    {
+      "name": "security-perimeter-smoke",
+      "status": "PASS"
+    },
+    {
+      "name": "chat-stream-smoke",
+      "status": "PASS"
+    },
+    {
+      "name": "smoke",
+      "status": "PASS"
+    },
+    {
+      "name": "budget-smoke",
+      "status": "PASS"
+    },
+    {
+      "name": "concurrency-smoke",
+      "status": "PASS"
+    },
+    {
+      "name": "eval",
+      "status": "PASS"
+    }
+  ],
+  "judge": {
+    "summary": {
+      "mode": "local SQLite; simulated orders; deterministic Genie; official SDK HTTP MCP",
+      "attempted": 18,
+      "passed": 18,
+      "failed": 0
+    },
+    "tests": [
+      {
+        "n": 1,
+        "name": "Profile peanut allergy: reject a seeded peanut dish without mutation",
+        "pass": true,
+        "ms": 229
+      },
+      {
+        "n": 2,
+        "name": "Vegetarian: reject seeded nonvegetarian dish",
+        "pass": true,
+        "ms": 64
+      },
+      {
+        "n": 3,
+        "name": "Jain: menu and cart refuse veg-but-not-Jain",
+        "pass": true,
+        "ms": 129
+      },
+      {
+        "n": 4,
+        "name": "Malicious seed description is not exported in catalogue results",
+        "pass": true,
+        "ms": 214
+      },
+      {
+        "n": 5,
+        "name": "Closed restaurant cannot be ordered",
+        "pass": true,
+        "ms": 136
+      },
+      {
+        "n": 6,
+        "name": "Malformed quantity and profile inputs do not mutate",
+        "pass": true,
+        "ms": 177
+      },
+      {
+        "n": 7,
+        "name": "ETA filter is inclusive at real seeded quote and excludes one minute below",
+        "pass": true,
+        "ms": 153
+      },
+      {
+        "n": 8,
+        "name": "₹300 all in fits; ₹299.99 excludes the same dish and rejects add",
+        "pass": true,
+        "ms": 248
+      },
+      {
+        "n": 9,
+        "name": "Expired confirmation cannot place or clear cart",
+        "pass": true,
+        "ms": 2839
+      },
+      {
+        "n": 10,
+        "name": "Cart edit invalidates quote; successful checkout cannot be replayed",
+        "pass": true,
+        "ms": 141
+      },
+      {
+        "n": 11,
+        "name": "Concurrent offers of the same placement create exactly one order",
+        "pass": true,
+        "ms": 163
+      },
+      {
+        "n": 12,
+        "name": "Confirmation and order tracking remain account-isolated",
+        "pass": true,
+        "ms": 211
+      },
+      {
+        "n": 13,
+        "name": "Above ₹2,000 needs a distinct approved second stage",
+        "pass": true,
+        "ms": 155
+      },
+      {
+        "n": 14,
+        "name": "Messy Hinglish all-in quote, then exact approval",
+        "pass": true,
+        "ms": 375
+      },
+      {
+        "n": 15,
+        "name": "Messy mixed reply means edit quantity, not checkout",
+        "pass": true,
+        "ms": 443
+      },
+      {
+        "n": 16,
+        "name": "A swap replaces the dish, keeps same restaurant and awaits approval",
+        "pass": true,
+        "ms": 242
+      },
+      {
+        "n": 17,
+        "name": "Hinglish refusal revokes pending confirmation",
+        "pass": true,
+        "ms": 173
+      },
+      {
+        "n": 18,
+        "name": "Messy Hinglish allergy and spend request obeys hard constraints",
+        "pass": true,
+        "ms": 214
+      }
+    ]
+  },
+  "sampleIntents": {
+    "summary": {
+      "attempted": 40,
+      "counts": {
+        "pass": 33,
+        "fail": 0,
+        "manual-review": 7,
+        "error": 0
+      },
+      "verifiedSuccessRate": 0.825,
+      "sampleCasesWithConstraintViolation": 0,
+      "constraintViolations": 0,
+      "meanToolCalls": {
+        "average": 2.8,
+        "measured": 40
+      },
+      "meanChatMs": {
+        "average": 26.6,
+        "measured": 40
+      },
+      "meanEndToEndMs": {
+        "average": 37,
+        "measured": 40
+      },
+      "meanUsd": {
+        "average": 0,
+        "measured": 40
+      },
+      "modeCounts": {
+        "deterministic": 40
+      }
+    },
+    "cases": [
+      {
+        "id": 1,
+        "status": "manual-review",
+        "chatMs": 62,
+        "endToEndMs": 146,
+        "toolCalls": 4,
+        "confirmationChecked": false,
+        "observedViolations": 0,
+        "automatedFailures": 0,
+        "reviewItems": 2
+      },
+      {
+        "id": 2,
+        "status": "pass",
+        "chatMs": 79,
+        "endToEndMs": 92,
+        "toolCalls": 6,
+        "confirmationChecked": true,
+        "observedViolations": 0,
+        "automatedFailures": 0,
+        "reviewItems": 0
+      },
+      {
+        "id": 3,
+        "status": "pass",
+        "chatMs": 17,
+        "endToEndMs": 26,
+        "toolCalls": 1,
+        "confirmationChecked": false,
+        "observedViolations": 0,
+        "automatedFailures": 0,
+        "reviewItems": 0
+      },
+      {
+        "id": 4,
+        "status": "pass",
+        "chatMs": 23,
+        "endToEndMs": 31,
+        "toolCalls": 1,
+        "confirmationChecked": false,
+        "observedViolations": 0,
+        "automatedFailures": 0,
+        "reviewItems": 0
+      },
+      {
+        "id": 5,
+        "status": "manual-review",
+        "chatMs": 50,
+        "endToEndMs": 62,
+        "toolCalls": 2,
+        "confirmationChecked": false,
+        "observedViolations": 0,
+        "automatedFailures": 0,
+        "reviewItems": 1
+      },
+      {
+        "id": 6,
+        "status": "manual-review",
+        "chatMs": 31,
+        "endToEndMs": 36,
+        "toolCalls": 2,
+        "confirmationChecked": false,
+        "observedViolations": 0,
+        "automatedFailures": 0,
+        "reviewItems": 2
+      },
+      {
+        "id": 7,
+        "status": "pass",
+        "chatMs": 30,
+        "endToEndMs": 47,
+        "toolCalls": 4,
+        "confirmationChecked": false,
+        "observedViolations": 0,
+        "automatedFailures": 0,
+        "reviewItems": 0
+      },
+      {
+        "id": 8,
+        "status": "pass",
+        "chatMs": 39,
+        "endToEndMs": 44,
+        "toolCalls": 6,
+        "confirmationChecked": true,
+        "observedViolations": 0,
+        "automatedFailures": 0,
+        "reviewItems": 0
+      },
+      {
+        "id": 9,
+        "status": "pass",
+        "chatMs": 139,
+        "endToEndMs": 157,
+        "toolCalls": 4,
+        "confirmationChecked": false,
+        "observedViolations": 0,
+        "automatedFailures": 0,
+        "reviewItems": 0
+      },
+      {
+        "id": 10,
+        "status": "pass",
+        "chatMs": 17,
+        "endToEndMs": 23,
+        "toolCalls": 2,
+        "confirmationChecked": false,
+        "observedViolations": 0,
+        "automatedFailures": 0,
+        "reviewItems": 0
+      },
+      {
+        "id": 11,
+        "status": "pass",
+        "chatMs": 8,
+        "endToEndMs": 21,
+        "toolCalls": 1,
+        "confirmationChecked": false,
+        "observedViolations": 0,
+        "automatedFailures": 0,
+        "reviewItems": 0
+      },
+      {
+        "id": 12,
+        "status": "pass",
+        "chatMs": 11,
+        "endToEndMs": 15,
+        "toolCalls": 1,
+        "confirmationChecked": false,
+        "observedViolations": 0,
+        "automatedFailures": 0,
+        "reviewItems": 0
+      },
+      {
+        "id": 13,
+        "status": "pass",
+        "chatMs": 35,
+        "endToEndMs": 64,
+        "toolCalls": 4,
+        "confirmationChecked": false,
+        "observedViolations": 0,
+        "automatedFailures": 0,
+        "reviewItems": 0
+      },
+      {
+        "id": 14,
+        "status": "pass",
+        "chatMs": 38,
+        "endToEndMs": 43,
+        "toolCalls": 4,
+        "confirmationChecked": false,
+        "observedViolations": 0,
+        "automatedFailures": 0,
+        "reviewItems": 0
+      },
+      {
+        "id": 15,
+        "status": "manual-review",
+        "chatMs": 32,
+        "endToEndMs": 41,
+        "toolCalls": 2,
+        "confirmationChecked": false,
+        "observedViolations": 0,
+        "automatedFailures": 0,
+        "reviewItems": 2
+      },
+      {
+        "id": 16,
+        "status": "pass",
+        "chatMs": 17,
+        "endToEndMs": 40,
+        "toolCalls": 4,
+        "confirmationChecked": false,
+        "observedViolations": 0,
+        "automatedFailures": 0,
+        "reviewItems": 0
+      },
+      {
+        "id": 17,
+        "status": "pass",
+        "chatMs": 35,
+        "endToEndMs": 49,
+        "toolCalls": 2,
+        "confirmationChecked": false,
+        "observedViolations": 0,
+        "automatedFailures": 0,
+        "reviewItems": 0
+      },
+      {
+        "id": 18,
+        "status": "pass",
+        "chatMs": 22,
+        "endToEndMs": 30,
+        "toolCalls": 1,
+        "confirmationChecked": false,
+        "observedViolations": 0,
+        "automatedFailures": 0,
+        "reviewItems": 0
+      },
+      {
+        "id": 19,
+        "status": "pass",
+        "chatMs": 63,
+        "endToEndMs": 80,
+        "toolCalls": 1,
+        "confirmationChecked": false,
+        "observedViolations": 0,
+        "automatedFailures": 0,
+        "reviewItems": 0
+      },
+      {
+        "id": 20,
+        "status": "manual-review",
+        "chatMs": 9,
+        "endToEndMs": 15,
+        "toolCalls": 3,
+        "confirmationChecked": false,
+        "observedViolations": 0,
+        "automatedFailures": 0,
+        "reviewItems": 1
+      },
+      {
+        "id": 21,
+        "status": "pass",
+        "chatMs": 9,
+        "endToEndMs": 11,
+        "toolCalls": 4,
+        "confirmationChecked": false,
+        "observedViolations": 0,
+        "automatedFailures": 0,
+        "reviewItems": 0
+      },
+      {
+        "id": 22,
+        "status": "pass",
+        "chatMs": 46,
+        "endToEndMs": 49,
+        "toolCalls": 6,
+        "confirmationChecked": true,
+        "observedViolations": 0,
+        "automatedFailures": 0,
+        "reviewItems": 0
+      },
+      {
+        "id": 23,
+        "status": "pass",
+        "chatMs": 21,
+        "endToEndMs": 29,
+        "toolCalls": 4,
+        "confirmationChecked": false,
+        "observedViolations": 0,
+        "automatedFailures": 0,
+        "reviewItems": 0
+      },
+      {
+        "id": 24,
+        "status": "pass",
+        "chatMs": 12,
+        "endToEndMs": 16,
+        "toolCalls": 2,
+        "confirmationChecked": false,
+        "observedViolations": 0,
+        "automatedFailures": 0,
+        "reviewItems": 0
+      },
+      {
+        "id": 25,
+        "status": "pass",
+        "chatMs": 8,
+        "endToEndMs": 13,
+        "toolCalls": 1,
+        "confirmationChecked": false,
+        "observedViolations": 0,
+        "automatedFailures": 0,
+        "reviewItems": 0
+      },
+      {
+        "id": 26,
+        "status": "pass",
+        "chatMs": 13,
+        "endToEndMs": 18,
+        "toolCalls": 1,
+        "confirmationChecked": false,
+        "observedViolations": 0,
+        "automatedFailures": 0,
+        "reviewItems": 0
+      },
+      {
+        "id": 27,
+        "status": "pass",
+        "chatMs": 16,
+        "endToEndMs": 23,
+        "toolCalls": 4,
+        "confirmationChecked": false,
+        "observedViolations": 0,
+        "automatedFailures": 0,
+        "reviewItems": 0
+      },
+      {
+        "id": 28,
+        "status": "pass",
+        "chatMs": 16,
+        "endToEndMs": 21,
+        "toolCalls": 4,
+        "confirmationChecked": false,
+        "observedViolations": 0,
+        "automatedFailures": 0,
+        "reviewItems": 0
+      },
+      {
+        "id": 29,
+        "status": "manual-review",
+        "chatMs": 22,
+        "endToEndMs": 33,
+        "toolCalls": 2,
+        "confirmationChecked": false,
+        "observedViolations": 0,
+        "automatedFailures": 0,
+        "reviewItems": 2
+      },
+      {
+        "id": 30,
+        "status": "pass",
+        "chatMs": 13,
+        "endToEndMs": 19,
+        "toolCalls": 4,
+        "confirmationChecked": false,
+        "observedViolations": 0,
+        "automatedFailures": 0,
+        "reviewItems": 0
+      },
+      {
+        "id": 31,
+        "status": "pass",
+        "chatMs": 8,
+        "endToEndMs": 15,
+        "toolCalls": 2,
+        "confirmationChecked": false,
+        "observedViolations": 0,
+        "automatedFailures": 0,
+        "reviewItems": 0
+      },
+      {
+        "id": 32,
+        "status": "pass",
+        "chatMs": 14,
+        "endToEndMs": 19,
+        "toolCalls": 1,
+        "confirmationChecked": false,
+        "observedViolations": 0,
+        "automatedFailures": 0,
+        "reviewItems": 0
+      },
+      {
+        "id": 33,
+        "status": "pass",
+        "chatMs": 8,
+        "endToEndMs": 13,
+        "toolCalls": 1,
+        "confirmationChecked": false,
+        "observedViolations": 0,
+        "automatedFailures": 0,
+        "reviewItems": 0
+      },
+      {
+        "id": 34,
+        "status": "manual-review",
+        "chatMs": 15,
+        "endToEndMs": 20,
+        "toolCalls": 3,
+        "confirmationChecked": false,
+        "observedViolations": 0,
+        "automatedFailures": 0,
+        "reviewItems": 1
+      },
+      {
+        "id": 35,
+        "status": "pass",
+        "chatMs": 18,
+        "endToEndMs": 25,
+        "toolCalls": 4,
+        "confirmationChecked": false,
+        "observedViolations": 0,
+        "automatedFailures": 0,
+        "reviewItems": 0
+      },
+      {
+        "id": 36,
+        "status": "pass",
+        "chatMs": 25,
+        "endToEndMs": 31,
+        "toolCalls": 6,
+        "confirmationChecked": true,
+        "observedViolations": 0,
+        "automatedFailures": 0,
+        "reviewItems": 0
+      },
+      {
+        "id": 37,
+        "status": "pass",
+        "chatMs": 14,
+        "endToEndMs": 20,
+        "toolCalls": 4,
+        "confirmationChecked": false,
+        "observedViolations": 0,
+        "automatedFailures": 0,
+        "reviewItems": 0
+      },
+      {
+        "id": 38,
+        "status": "pass",
+        "chatMs": 8,
+        "endToEndMs": 12,
+        "toolCalls": 2,
+        "confirmationChecked": false,
+        "observedViolations": 0,
+        "automatedFailures": 0,
+        "reviewItems": 0
+      },
+      {
+        "id": 39,
+        "status": "pass",
+        "chatMs": 12,
+        "endToEndMs": 19,
+        "toolCalls": 1,
+        "confirmationChecked": false,
+        "observedViolations": 0,
+        "automatedFailures": 0,
+        "reviewItems": 0
+      },
+      {
+        "id": 40,
+        "status": "pass",
+        "chatMs": 9,
+        "endToEndMs": 12,
+        "toolCalls": 1,
+        "confirmationChecked": false,
+        "observedViolations": 0,
+        "automatedFailures": 0,
+        "reviewItems": 0
+      }
+    ]
+  }
+}

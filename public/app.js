@@ -11,9 +11,26 @@ let profile, mode = 'login', queuedDraft = '', currentOrder = null;
 let accountVersion = 0, activeChat, leaving = false;
 let latestCart, manualQuote, cartOperation, menuRequest = 0, paymentMethod = 'upi', cancelReview;
 let currentScreen = 'restaurants', loadedCatalogue = '', readyCatalogue = false, cataloguePending = false;
-let tracker = 0, lastStatus = null;
+let tracking = null, lastStatus = null, lastOrderData = null;
 const CHAT_TIMEOUT_MS = 24000;
-function stopTracking() { clearTimeout(tracker); tracker = 0; }
+function pauseTracking(session) {
+  if (!session) return;
+  clearTimeout(session.timer);
+  clearTimeout(session.lease);
+  session.timer = 0;
+  session.lease = 0;
+  const source = session.source;
+  session.source = null;
+  source?.close();
+  const poll = session.poll;
+  session.poll = null;
+  poll?.abort();
+}
+function stopTracking() {
+  const session = tracking;
+  tracking = null;
+  pauseTracking(session);
+}
 const el = (tag, classes, content) => {
   const node = document.createElement(tag);
   if (classes) node.className = classes;
@@ -22,10 +39,10 @@ const el = (tag, classes, content) => {
 };
 const isNumber = v => v !== null && v !== '' && v !== undefined && Number.isFinite(Number(v));
 const currency = v => isNumber(v) ? money.format(Number(v)) : null;
-async function api(route, method = 'GET', data) {
+async function api(route, method = 'GET', data, signal) {
   const version = accountVersion;
   const r = await fetch(path + route, {
-    method, credentials: 'same-origin', redirect: 'error', cache: 'no-store',
+    method, credentials: 'same-origin', redirect: 'error', cache: 'no-store', signal,
     ...(data === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
   });
   const json = await r.json().catch(() => ({}));
@@ -84,6 +101,7 @@ async function chatRequest(message, onDelta, onTool, signal) {
   return final;
 }
 function account(p) {
+  stopTracking();
   profile = p;
   accountVersion++;
   dom.account.textContent = profile ? 'Sign out' : 'Sign in';
@@ -95,7 +113,7 @@ function account(p) {
     summary.textContent = [profile.city, diets[profile.diet], currency(profile.budget) && currency(profile.budget) + ' default budget', profile.allergens?.length ? 'Avoid: ' + profile.allergens.join(', ') : 'No declared allergens'].filter(Boolean).join(' · ');
   } else {
     summary.textContent = '';
-    stopTracking(); lastStatus = null;
+    lastStatus = null; lastOrderData = null;
     if ($('support').open) $('support').close();
   }
   void loadHistory();
@@ -798,15 +816,27 @@ $('support-form').addEventListener('submit', async event => {
   }
 });
 
+const statuses = ['placed','accepted','preparing','out for delivery','delivered'];
+const terminalStatus = status => status==='delivered'||status==='cancelled';
+function canAdvance(previous,next) {
+  if (!previous || previous===next) return true;
+  if (terminalStatus(previous)) return false;
+  return next==='cancelled'||statuses.indexOf(next)>=statuses.indexOf(previous);
+}
 function renderOrder(order) {
   const newId = orderId(order);
   if (!newId) return;
-  if (newId !== currentOrder) lastStatus = null;
-  currentOrder = newId;
   const status = orderStatus(order) || 'placed';
+  if (newId !== currentOrder) {
+    stopTracking();
+    lastStatus = null;
+    lastOrderData = null;
+  } else if (!canAdvance(lastStatus,status)) return;
+  currentOrder = newId;
+  lastOrderData = {...lastOrderData,...order};
   $('order-card').hidden = false;
   $('order-state').textContent = displayStatus(status);
-  if (order.simulated_payment === true) $('order-payment').textContent = (paymentNames[order.payment_method] || 'Demo') + ' · No actual charge';
+  if (lastOrderData.simulated_payment === true) $('order-payment').textContent = (paymentNames[lastOrderData.payment_method] || 'Demo') + ' · No actual charge';
   else $('order-payment').textContent = '';
   renderCancel(newId,status);
   $('tracked-help').hidden = status !== 'delivered';
@@ -821,10 +851,14 @@ function renderOrder(order) {
     if (i === stepIndex) item.setAttribute('aria-current', 'step');
     progress.append(item);
   });
-  if (lastStatus !== status && ['delivered','cancelled'].includes(status)) void loadHistory();
+  if (lastStatus !== status && terminalStatus(status)) void loadHistory();
   lastStatus = status;
-  stopTracking();
-  if (profile && currentOrder && !['delivered','cancelled'].includes(status)) scheduleTracking(currentOrder, accountVersion);
+  if (terminalStatus(status)) stopTracking();
+  else if (profile && !tracking) {
+    const session={id:newId,version:accountVersion,source:null,timer:0,lease:0,poll:null,sseAttempts:0,pollAttempts:0,mode:'sse'};
+    tracking=session;
+    resumeTracking(session);
+  }
 }
 function renderCancel(id,status) {
   const controls = $('tracked-cancel');
@@ -850,26 +884,93 @@ function renderCancel(id,status) {
     } finally { finishManual(task); }
   }),button('Keep order','ghost',() => { cancelReview=null; renderCancel(id,status); }));
 }
-function scheduleTracking(id, version, delay = 5000) {
-  tracker = setTimeout(async () => {
-    tracker = 0;
-    if (version !== accountVersion || id !== currentOrder || !profile) return;
-    if (document.hidden || activeChat) {
-      scheduleTracking(id, version, document.hidden ? 12000 : 4500);
-      return;
+function currentTracking(s) {
+  return tracking===s&&s.version===accountVersion&&s.id===currentOrder&&Boolean(profile);
+}
+function applyTrackingStatus(s,order) {
+  if(!currentTracking(s)||orderId(order)!==s.id)return;
+  const next=orderStatus(order);
+  if(![...statuses,'cancelled'].includes(next)||next===lastStatus||!canAdvance(lastStatus,next))return;
+  bubble('genie','Demo order update: '+displayStatus(next)+'.');
+  renderOrder(order);
+}
+function pollTracking(s,delay=5500) {
+  if(!currentTracking(s)||document.hidden||s.timer||s.poll)return;
+  if(s.pollAttempts>=18){stopTracking();return;}
+  s.timer=setTimeout(async()=>{
+    s.timer=0;
+    if(!currentTracking(s)||document.hidden)return;
+    if(activeChat){pollTracking(s,4500);return;}
+    s.pollAttempts++;
+    const controller=new AbortController();
+    s.poll=controller;
+    const deadline=setTimeout(()=>controller.abort(),8000);
+    let nextDelay=5500;
+    try{
+      const result=await api('orders/'+encodeURIComponent(s.id),'GET',undefined,controller.signal);
+      if(currentTracking(s)&&result.order)applyTrackingStatus(s,result.order);
+    }catch(error){
+      nextDelay=9000;
+      if(currentTracking(s)&&[400,401,404].includes(error.status))stopTracking();
+    }finally{
+      clearTimeout(deadline);
+      if(s.poll===controller)s.poll=null;
     }
-    try {
-      const r = await api('orders/' + encodeURIComponent(id));
-      if (version === accountVersion && id === currentOrder && r.order) {
-        const next = orderStatus(r.order);
-        if (next && next !== lastStatus) bubble('genie', 'Order update: ' + next + '.');
-        renderOrder(r.order);
-      }
-    } catch {
-      if (version === accountVersion && id === currentOrder && profile) scheduleTracking(id,version,12000);
-    }
+    if(currentTracking(s))pollTracking(s,nextDelay);
   },delay);
 }
+function fallbackTracking(s) {
+  if(!currentTracking(s))return;
+  pauseTracking(s);
+  s.mode='poll';
+  pollTracking(s,1000);
+}
+function resumeTracking(s) {
+  if(!currentTracking(s)||document.hidden||s.source||s.timer||s.poll)return;
+  if(s.mode==='poll'||typeof EventSource!=='function'||s.sseAttempts>=2){
+    s.mode='poll';
+    pollTracking(s);
+    return;
+  }
+  s.sseAttempts++;
+  let source;
+  try { source=new EventSource(path+'orders/'+encodeURIComponent(s.id)+'/events'); }
+  catch { fallbackTracking(s);return; }
+  s.source=source;
+  const active=()=>currentTracking(s)&&s.source===source;
+  s.lease=setTimeout(()=>{if(active())fallbackTracking(s);},7500);
+  source.onopen=()=>{
+    if(!active())return;
+    clearTimeout(s.lease);
+    s.lease=setTimeout(()=>{if(active())fallbackTracking(s);},56000);
+  };
+  source.addEventListener('status',event=>{
+    if(!active())return;
+    try{
+      const value=JSON.parse(event.data);
+      if(value.order_id===s.id)applyTrackingStatus(s,{...lastOrderData,id:s.id,status:value.status});
+    }catch {fallbackTracking(s);}
+  });
+  source.addEventListener('end',event=>{
+    if(!active())return;
+    let reason;
+    try{reason=JSON.parse(event.data).reason;}catch{fallbackTracking(s);return;}
+    if(reason==='session-ended'){clearAccount('Your session ended. Sign in to start a new chat.');return;}
+    if(reason==='terminal'){stopTracking();return;}
+    if(reason==='reconnect'&&s.sseAttempts<2){
+      pauseTracking(s);
+      s.timer=setTimeout(()=>{s.timer=0;resumeTracking(s);},900);
+    }else fallbackTracking(s);
+  });
+  // EventSource retries by default; explicitly close it so routing/network
+  // failure has a bounded polling fallback instead of an endless live loop.
+  source.onerror=()=>{if(active())fallbackTracking(s);};
+}
+document.addEventListener('visibilitychange',()=>{
+  if(!tracking)return;
+  if(document.hidden)pauseTracking(tracking);
+  else resumeTracking(tracking);
+});
 const progressLabels = Object.freeze({
   view_cart:'Reading your cart…',
   search_restaurants:'Finding meals that match…',
@@ -1142,6 +1243,7 @@ dom.account.addEventListener('click', async () => {
   if (!profile) { openAuth(); return; }
   const version = accountVersion;
   leaving = true;
+  pauseTracking(tracking);
   dom.account.disabled = true;
   try {
     await api('auth/logout', 'POST', {});
@@ -1153,7 +1255,11 @@ dom.account.addEventListener('click', async () => {
       clearAccount('Your session ended. Sign in to continue.');
       accountChanges?.postMessage('session-changed');
     } else bubble('error', e.message);
-  } finally { leaving = false; dom.account.disabled = false; }
+  } finally {
+    leaving = false;
+    dom.account.disabled = false;
+    if (tracking) resumeTracking(tracking);
+  }
 });
 function clearDemoCredentials() {
   $('demo-credentials').hidden = true;
@@ -1264,6 +1370,7 @@ function bootstrapAccount() {
   });
 }
 window.addEventListener?.('pagehide', event => {
+  stopTracking();
   if (event.persisted && profile) clearAccount('Your previous chat was cleared. Continue with this browser session.');
 });
 window.addEventListener?.('pageshow', event => {

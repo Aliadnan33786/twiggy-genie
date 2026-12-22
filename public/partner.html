@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light"><meta name="theme-color" content="#f4f0e8">
+<meta name="robots" content="noindex">
+<title>Twiggy Partner · Kitchen workspace</title>
+<link rel="stylesheet" href="/partner.css"><script src="/partner.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to workspace</a>
+<header class="top"><div class="wrap top-inner">
+ <a class="brand" href="/partner" aria-label="Twiggy Partner home"><span class="brand-symbol" aria-hidden="true">T</span><span>Twiggy <strong>Partner</strong></span></a>
+ <div class="top-links"><a class="action quiet" href="/">Customer app</a><button type="button" class="action quiet" id="partner-logout" hidden>Sign out</button></div>
+</div></header>
+<main class="wrap" id="main">
+<section id="partner-gate" class="gate" aria-labelledby="gate-title">
+ <div class="gate-hero">
+  <div><span class="eyebrow warm">THE KITCHEN DESK</span><h1 id="gate-title">Service begins<br><em>in the kitchen.</em></h1>
+  <p>Manage a sample restaurant menu and take a practice order from acceptance to handoff.</p>
+  <ul class="gate-features"><li>Practice the kitchen queue</li><li>Update menu prices and availability</li><li>See your own simulated performance</li></ul></div>
+  <p class="gate-note">Simulated partner workspace · no live customers or payments</p>
+ </div>
+ <div class="gate-card">
+  <p class="eyebrow">PARTNER ACCESS</p>
+  <h2 id="auth-title">Sign in</h2>
+  <p class="muted">Partner login is separate from your customer account. Use demo details, not real business or payment information.</p>
+  <form id="partner-auth" aria-labelledby="auth-title">
+   <fieldset id="register-fields" hidden disabled>
+    <legend>Restaurant details</legend>
+    <label>Restaurant name<input name="restaurant_name" minlength="2" maxlength="80" autocomplete="organization" required></label>
+    <label>City<select name="city" id="partner-city" required><option value="Bengaluru">Bengaluru</option></select></label>
+   </fieldset>
+   <label>Email<input name="email" type="email" autocomplete="username" maxlength="254" required></label>
+   <label>Password<input name="password" type="password" autocomplete="current-password" minlength="8" maxlength="100" required></label>
+   <p id="auth-status" class="feedback" role="status"></p>
+   <button type="submit" id="auth-submit" class="action primary">Sign in</button>
+  </form>
+  <div class="gate-options"><button id="auth-switch" type="button" class="action quiet">Create workspace</button><button id="auth-demo" type="button" class="action light">Open demo workspace</button></div>
+ </div>
+</section>
+<section id="partner-workspace" aria-labelledby="workspace-title" hidden>
+ <div class="workspace-hero">
+  <div><p class="eyebrow warm">KITCHEN OPERATIONS</p><h1 id="workspace-title" tabindex="-1">Partner workspace</h1><p id="workspace-location">Simulated restaurant</p></div>
+  <div class="workspace-actions"><button type="button" id="partner-demo-order" class="action primary">Create practice order</button><button type="button" id="partner-refresh" class="action quiet inverse">Refresh</button></div>
+ </div>
+ <p class="workspace-note">Changes affect this demo workspace only. They do not modify the customer catalogue, real restaurant menus, or payments.</p>
+ <p id="workspace-status" class="feedback" role="status"></p>
+ <nav class="workspace-nav" aria-label="Partner workspace">
+  <button type="button" data-partner-tab="overview" aria-current="page">Overview</button>
+  <button type="button" data-partner-tab="orders">Order queue</button>
+  <button type="button" data-partner-tab="menu">Menu management</button>
+ </nav>
+ <section data-partner-panel="overview" aria-labelledby="overview-title">
+  <div class="section-title"><div><p class="eyebrow">AT A GLANCE</p><h2 id="overview-title">Workspace activity</h2></div><p class="muted">Derived from your practice orders and current menu.</p></div>
+  <div id="partner-metrics" class="metrics"></div>
+  <div class="guide">
+   <div><p class="eyebrow">PARTNER PLAYBOOK</p><h3>Try a full service cycle</h3><p>Create a practice order, then accept, prepare, mark ready and complete it in your queue.</p></div>
+   <button type="button" data-partner-tab="orders" class="action quiet">Open order queue</button>
+  </div>
+ </section>
+ <section data-partner-panel="orders" aria-labelledby="orders-title" hidden>
+  <div class="section-title"><div><p class="eyebrow">SERVICE QUEUE</p><h2 id="orders-title">Orders</h2></div><label class="compact">Filter status<select id="partner-order-filter"><option value="">All statuses</option><option value="NEW">New</option><option value="ACCEPTED">Accepted</option><option value="PREPARING">Preparing</option><option value="READY">Ready</option><option value="COMPLETED">Completed</option><option value="REJECTED">Rejected</option></select></label></div>
+  <div id="partner-orders" class="entity-grid"></div>
+ </section>
+ <section data-partner-panel="menu" aria-labelledby="menu-title" hidden>
+  <div class="section-title"><div><p class="eyebrow">AVAILABILITY &amp; PRICING</p><h2 id="menu-title">Menu management</h2></div><label class="compact">Find a menu item<input id="partner-menu-search" type="search" placeholder="Search this menu" maxlength="80"></label></div>
+  <div id="partner-menu" class="entity-grid"></div>
+ </section>
+</section>
+</main>
+<footer class="wrap footer"><strong>Twiggy Partner</strong><span>Training simulation only.</span><a href="/owner-insights.html">Product insights</a></footer>
+<dialog id="menu-editor" aria-labelledby="edit-title">
+ <form id="edit-menu">
+  <div class="dialog-heading"><div><p class="eyebrow">MENU MANAGEMENT</p><h2 id="edit-title">Edit menu item</h2></div><button type="button" id="edit-close" class="action quiet">Close</button></div>
+  <label>Price (₹)<input name="price" type="number" min="1" max="50000" step="0.01" required></label>
+  <label class="check"><input name="available" type="checkbox">Available to order in this demo</label>
+  <p class="muted">This update applies only to your partner workspace.</p><p id="edit-status" class="feedback" role="status"></p>
+  <button id="edit-submit" type="submit" class="action primary">Save changes</button>
+ </form>
+</dialog>
+<dialog id="reject-dialog" aria-labelledby="reject-title">
+ <div class="dialog-heading"><div><p class="eyebrow">ORDER QUEUE</p><h2 id="reject-title">Reject this order?</h2></div></div>
+ <p class="muted">The practice order will be moved to Rejected. It will not be prepared or counted as revenue.</p>
+ <div class="inline-actions"><button id="reject-keep" class="action quiet" type="button">Keep order</button><button id="reject-confirm" class="action negative" type="button">Reject demo order</button></div>
+</dialog>
+<dialog id="receipt-dialog" aria-labelledby="receipt-title">
+ <div class="dialog-heading"><div><p class="eyebrow">PAIRED SIMULATION</p><h2 id="receipt-title">Customer receipt preview</h2></div><button type="button" id="receipt-close" class="action quiet">Close</button></div>
+ <p class="muted">Read-only preview of this practice order. No customer account, payment, or real delivery is connected.</p>
+ <div id="receipt-body" class="receipt-body" aria-live="polite"></div>
+ <button type="button" id="receipt-refresh" class="action quiet">Refresh receipt</button>
+</dialog>
+</body>
+</html>

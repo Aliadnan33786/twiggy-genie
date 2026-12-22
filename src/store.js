@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { createHash, randomBytes, randomUUID, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
+import {postgresPartners,sqlitePartners} from './partner-storage.js';
 
 const hashPassword = promisify(scrypt);
 export const cities = ['Bengaluru', 'Mumbai', 'Delhi', 'Hyderabad', 'Pune', 'Chennai'];
@@ -101,7 +102,11 @@ async function openDatabase() {
         to_regclass('twiggy_sessions_expires_at') IS NOT NULL AND
         to_regclass('twiggy_chats') IS NOT NULL AND
         to_regclass('twiggy_rate_buckets') IS NOT NULL AND
-        to_regclass('twiggy_rate_buckets_expires_at') IS NOT NULL AS ready`;
+        to_regclass('twiggy_rate_buckets_expires_at') IS NOT NULL AND
+        to_regclass('twiggy_partner_accounts') IS NOT NULL AND
+        to_regclass('twiggy_partner_sessions') IS NOT NULL AND
+        to_regclass('twiggy_partner_sessions_partner_id') IS NOT NULL AND
+        to_regclass('twiggy_partner_sessions_expires_at') IS NOT NULL AS ready`;
       // Existing deployments need one readiness query, not a serialized round
       // of DDL on every new serverless isolate.
       if (!schema.ready) await sql.begin(async tx => {
@@ -120,12 +125,20 @@ async function openDatabase() {
         await tx`CREATE TABLE IF NOT EXISTS twiggy_rate_buckets (
           bucket_key text PRIMARY KEY, expires_at bigint NOT NULL, used integer NOT NULL)`;
         await tx`CREATE INDEX IF NOT EXISTS twiggy_rate_buckets_expires_at ON twiggy_rate_buckets(expires_at)`;
+        await tx`CREATE TABLE IF NOT EXISTS twiggy_partner_accounts (
+          id uuid PRIMARY KEY, email text UNIQUE, password_hash text, state jsonb NOT NULL)`;
+        await tx`CREATE TABLE IF NOT EXISTS twiggy_partner_sessions (
+          token_hash text PRIMARY KEY, partner_id uuid NOT NULL REFERENCES twiggy_partner_accounts ON DELETE CASCADE,
+          expires_at bigint NOT NULL)`;
+        await tx`CREATE INDEX IF NOT EXISTS twiggy_partner_sessions_expires_at ON twiggy_partner_sessions(expires_at)`;
+        await tx`CREATE INDEX IF NOT EXISTS twiggy_partner_sessions_partner_id ON twiggy_partner_sessions(partner_id)`;
       });
     } catch (error) {
       await Promise.allSettled([sql.end({ timeout: 0 }), chatSql.end({ timeout: 0 })]);
       throw error;
     }
     return {
+      partners:postgresPartners(sql),
       async create(id, email, passwordHash, state, token, expires) {
         await sql.begin(async tx => {
           await tx`INSERT INTO twiggy_users(id,email,password_hash,state) VALUES (${id},${email},${passwordHash},${tx.json(state)})`;
@@ -147,8 +160,14 @@ async function openDatabase() {
         return result.length===1;
       },
       async pruneExpired(cutoff) {
-        await sql`WITH expired_buckets AS (DELETE FROM twiggy_rate_buckets WHERE expires_at<${cutoff})
+        await sql`WITH expired_buckets AS (DELETE FROM twiggy_rate_buckets WHERE expires_at<${cutoff}),
+          expired_partners AS (DELETE FROM twiggy_partner_sessions WHERE expires_at<${cutoff})
           DELETE FROM twiggy_sessions WHERE expires_at<${cutoff}`;
+        // Provisioning creates both rows atomically. Passwordless demo
+        // accounts can never issue another session via partner login.
+        await sql`DELETE FROM twiggy_partner_accounts p
+          WHERE p.email IS NULL AND p.password_hash IS NULL AND NOT EXISTS
+            (SELECT 1 FROM twiggy_partner_sessions s WHERE s.partner_id=p.id)`;
       },
       async withChat(id, fn) {
         return await chatSql.begin(async tx => {
@@ -206,6 +225,11 @@ async function openDatabase() {
     CREATE TABLE IF NOT EXISTS twiggy_chats (user_id TEXT PRIMARY KEY REFERENCES twiggy_users ON DELETE CASCADE, state TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS twiggy_rate_buckets (bucket_key TEXT PRIMARY KEY, expires_at INTEGER NOT NULL, used INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS twiggy_rate_buckets_expires_at ON twiggy_rate_buckets(expires_at);
+    CREATE TABLE IF NOT EXISTS twiggy_partner_accounts (id TEXT PRIMARY KEY, email TEXT UNIQUE, password_hash TEXT, state TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS twiggy_partner_sessions (
+      token_hash TEXT PRIMARY KEY, partner_id TEXT NOT NULL REFERENCES twiggy_partner_accounts ON DELETE CASCADE, expires_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS twiggy_partner_sessions_expires_at ON twiggy_partner_sessions(expires_at);
+    CREATE INDEX IF NOT EXISTS twiggy_partner_sessions_partner_id ON twiggy_partner_sessions(partner_id);
   `);
   let pending = Promise.resolve();
   const chatPending = new Map();
@@ -229,6 +253,7 @@ async function openDatabase() {
     }
   }
   return {
+    partners:sqlitePartners({get,run,serialized,transaction}),
     create(id, email, passwordHash, state, token, expires) {
       return serialized(() => transaction(() => {
         run('INSERT INTO twiggy_users(id,email,password_hash,state) VALUES (?,?,?,?)', id, email, passwordHash, JSON.stringify(state));
@@ -254,6 +279,9 @@ async function openDatabase() {
       return serialized(() => {
         run('DELETE FROM twiggy_rate_buckets WHERE expires_at<?',cutoff);
         run('DELETE FROM twiggy_sessions WHERE expires_at<?',cutoff);
+        run('DELETE FROM twiggy_partner_sessions WHERE expires_at<?',cutoff);
+        run(`DELETE FROM twiggy_partner_accounts WHERE email IS NULL AND password_hash IS NULL AND NOT EXISTS
+          (SELECT 1 FROM twiggy_partner_sessions s WHERE s.partner_id=twiggy_partner_accounts.id)`);
       });
     },
     async withChat(id, fn) {
@@ -363,4 +391,7 @@ export async function readState(userId, callback) {
 export async function withChat(userId, callback) {
   validateId(userId);
   return await (await database()).withChat(userId, callback);
+}
+export async function partnerStorage() {
+  return (await database()).partners;
 }

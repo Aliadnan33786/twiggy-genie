@@ -1,0 +1,13 @@
+{
+  "pass": true,
+  "noAuth": 401,
+  "foreign": 404,
+  "events": [
+    "PLACED",
+    "PREPARING",
+    "DELIVERED"
+  ],
+  "terminal": true,
+  "elapsedMs": 4334,
+  "scope": "local HTTP; isolated synthetic order and accelerated demo timestamps"
+}

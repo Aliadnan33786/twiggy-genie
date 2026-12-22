@@ -37,12 +37,37 @@ Data: 120 restaurants, 3,000 dishes, six cities, 40 published test intents.
    select Add, adjust quantity using plus/minus or Remove.
 7. Choose demo UPI, card, or cash on delivery; review full total and confirm
    explicitly. No actual credentials, payments, or real deliveries.
-8. Watch simulated status progress. Cancel an eligible early-stage order;
-   otherwise let a demo order reach Delivered and open its support case.
+8. Keep the tab visible. Over about 42 seconds, the order card and Genie thread
+   receive status updates without asking for a refresh. Cancel one order while
+   eligible; let another reach Delivered and open its support case.
 9. Try Recent orders → Repeat order, or ask "Order my usual." It rebuilds
    a cart at current prices and still needs confirmation.
 10. Use voice dictation or Listen on a supporting browser; review the
     transcript before sending. Audio capability depends on the device.
+
+## Try the restaurant desk
+
+This is a separate sandbox. Use the customer's tab for a normal public menu
+and open `/partner` on the same demo host in another tab when the latest build
+is deployed (or at `http://localhost:3000/partner` under the default local port).
+
+1. Select **Open demo workspace** for a fresh practice kitchen, or
+   **Create workspace** with fictional restaurant details and a fictional
+   email/password to test signing out and back in. Your customer login is not
+   a partner login.
+2. On **Order queue**, select an existing New order or **Create practice order**.
+   Accept it, start preparation, mark it ready, then complete it. A fresh New
+   order can be rejected instead. Invalid stage jumps are not accepted.
+3. Choose **Preview receipt** to see the same practice order's status, item
+   quantities, order total and timeline. The receipt is a read-only view inside
+   this desk, not a second customer account, payment or delivery.
+4. Under **Menu management**, edit a list price or turn off availability, then
+   save. The practice menu updates; existing practice order prices are
+   unchanged. New practice orders only use available items. Try refreshing the
+   customer tab: the public seeded catalogue and ordinary customer simulation
+   are unchanged.
+5. Return to **Overview** for counts and completed practice-order totals.
+   These are simulated amounts, not real sales, settlements or profit.
 
 ## Original eight required MCP tools
 
@@ -78,14 +103,26 @@ nutrition request; we moved compute near the database, removed redundant
 round trips, made SSE completion bounded, and recognized the request as
 read-only with a truthful data limitation.
 
+**Bonus tradeoff: why separate two order screens?** Customer delivery is a
+timed simulation that emits authenticated SSE changes. The partner desk is a
+separate manual kitchen workflow: stage buttons advance that workspace's
+practice orders, and a paired receipt shows the same state. Mixing them would
+let one demo kitchen edit the shared catalogue or mislead users about real
+merchant fulfillment. A production connection would need shared, tenant-scoped
+order IDs and a durable event log.
+
 ## Results and limitations
 
 See README, SECURITY.md, PERFORMANCE.md and reports/ for verifiable
 test details. The 40-intent deterministic run has 33 verified passes,
 seven manual-review cases and no observed constraint violations; it is not
 a claim of passing the organizer's hidden tests. The 18 judge-style tests
-are our synthetic regression cases. Voice and Hinglish are implemented;
-tracking is browser polling, not a server-pushed tracking channel.
-Group links, weather-based suggestions, genuine nutrition data and real
-refunds/payments aren't implemented. External free model setup and the
-required public GitHub submission remain pending.
+are our synthetic regression cases. Voice and Hinglish are implemented. Customer
+tracking now pushes five simulated delivery stages over SSE into the order
+card and chat, with a polling fallback. All five stages were observed on a
+real local 42-second stream; the separate local partner API smoke passed five
+checks. Hosted verification of these new paths is pending.
+
+Group links, weather-based suggestions, genuine nutrition data, real
+restaurant integration and real refunds/payments aren't implemented. External
+free model setup and the required public GitHub submission remain pending.

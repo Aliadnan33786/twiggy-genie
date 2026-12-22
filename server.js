@@ -9,7 +9,9 @@ import {execute,CommerceError,guestMenu,guestRestaurants,UNVERIFIED_MANUAL_ALLER
 import {chat} from './src/genie.js';
 import {inputSchema,outputSchema,parseRestaurantQuery} from './src/mcp-schemas.js';
 import {createOrderSupport,getOrderSupport,SupportError} from './src/support.js';
+import {streamOrderStatus} from './src/order-stream.js';
 import {PAYMENT_METHODS} from './src/payment.js';
+import {createPartnerRouter} from './src/partner-routes.js';
 import {applySecurityHeaders,cookieToken,originPermitted,rateKey,requestIp,requestToken,
   secureDeployment,sessionCookie,withinJsonLimits} from './src/security.js';
 
@@ -34,7 +36,7 @@ const parseWrite=express.json({limit:'48kb',strict:true,inflate:false});
 app.use((req,res,next)=>{
   const path=req.path.toLowerCase().replace(/\/$/,'');
   if(!writes.has(req.method)||!(path.startsWith('/api/')||path==='/api'||path==='/mcp'))return next();
-  const optionalBody = path==='/api/auth/logout' ||
+  const optionalBody = path==='/api/auth/logout' || path==='/api/partner/auth/logout' ||
     (req.method==='DELETE'&&/^\/api\/cart\/items\/[^/]+$/.test(path)) ||
     (req.method==='POST'&&/^\/api\/orders\/[^/]+\/cancel$/.test(path));
   if(optionalBody&&!req.get('transfer-encoding')&&!(Number(req.get('content-length'))>0))return next();
@@ -68,6 +70,7 @@ function limit(bucket,max){
     if(await permitRate(res,bucket,requestIp(req),max))next();
   };
 }
+app.use('/api/partner',createPartnerRouter({limit,permitRate}));
 app.post('/api/eval/token',limit('eval',120),async(req,res)=>{
   const p=profile.parse(req.body);
   const {token}=await createUser(p);
@@ -221,6 +224,17 @@ app.get('/api/orders',async(req,res)=>{
   res.json(await execute(x.id,'list_orders',args));
 });
 app.get('/api/orders/:id',async(req,res)=>{const x=await user(req,res);if(x){const y=await execute(x.id,'track_order',{order_id:req.params.id});res.json(y?.order?y:{order:y});}});
+app.get('/api/orders/:id/events',limit('order-stream-ip',40),async(req,res)=>{
+  const x=await user(req,res);if(!x)return;
+  if(!await permitRate(res,'order-stream-user',x.id,10))return;
+  const id=orderId.parse(req.params.id);
+  const read=async()=> (await execute(x.id,'track_order',{order_id:id})).order;
+  // Resolve ownership before upgrading to SSE; missing/foreign orders receive
+  // the same normal JSON error and never open an authenticated status stream.
+  const first=await read();
+  const authorized=async()=> (await authenticate(x.token))?.id===x.id;
+  await streamOrderStatus(res,{first,read,authorized});
+});
 app.get('/api/orders/:id/support',async(req,res)=>{
   const x=await user(req,res);if(!x)return;
   try { res.json(await getOrderSupport(x.id,req.params.id)); }
@@ -267,6 +281,7 @@ app.post('/api/chat',async(req,res)=>{
   }catch(e){if(streaming){event('error',{error:publicError(e)});if(writable())res.end();}else throw e;}
   finally{stopHeartbeat();res.off('close',stopHeartbeat);}
 });
+app.get('/partner',(_req,res)=>res.sendFile(fileURLToPath(new URL('./public/partner.html',import.meta.url))));
 app.get('/',(_req,res)=>res.sendFile(fileURLToPath(new URL('./public/index.html',import.meta.url))));
 const assetRoot=fileURLToPath(new URL('./public/assets/',import.meta.url));
 app.use(express.static(fileURLToPath(new URL('./public',import.meta.url)),{

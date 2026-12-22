@@ -38,6 +38,9 @@ full budget, availability, user isolation and checkout approval.
   fewer duplicate support contacts, efficient delivery and new AI-channel
   acquisition. The separate owner insights demo uses actual catalogue
   aggregates and synthetic QA measures, not fabricated sales or customer data.
+  The separate Partner Hub tests how a simulated merchant edits price and
+  availability, handles its queue, and shows a receipt following that order.
+  It demonstrates merchant workflow, not a real feed into the customer app.
 - **High protein / low calorie** was explicitly discussed. The brief's
   supplied catalogue lacks recipes, portions, calories and protein values;
   the responsible choice is to show a limitation and suggest actual meals
@@ -79,8 +82,9 @@ full budget, availability, user isolation and checkout approval.
   growth or margin results from a simulation.
 - [MCP Apps](https://blog.modelcontextprotocol.io/posts/2026-01-26-mcp-apps/)
   is a strong future extension: render interactive restaurant/cart widgets
-  inside compatible external assistants. A full shared group cart and
-  real-time event stream would also extend this product.
+  inside compatible external assistants. A shared group cart is future work;
+  customer status already pushes simulator stages over authenticated SSE.
+  Real courier and merchant events remain outside the demo.
 
 ## Technical and evaluation Q&A
 
@@ -99,6 +103,19 @@ bound to the account and current cart version, the exact price breakdown,
 and simulated payment selection. Edits invalidate it. High-value orders
 require a second explicit approval. A retry or foreign account cannot place
 the order. Both the chat and direct storefront share these invariants.
+
+**What does the partner demo prove?** Partner sign-in is separate from
+customer sign-in. Each workspace owns only its seeded menu and synthetic
+orders. An accept/prepare/ready/complete transition updates the same scoped
+receipt without rewriting its original quote. Finished simulated order
+value is not actual revenue or a payout. Customer orders follow a separate
+simulator, so partner actions do not mutate a customer or MCP order.
+
+**What does live tracking mean?** A signed-in customer opens a bounded SSE
+stream for their own order. The server sends distinct simulator states and
+closes on delivery or cancellation. Invalid or foreign sessions cannot
+subscribe, and the browser can fall back to polling. No courier geolocation
+or real-time merchant feed is claimed.
 
 **How do we decide ask vs act?** Explicit search/compare/mood questions
 browse and show alternatives. Vague requests ask one useful clarifier.

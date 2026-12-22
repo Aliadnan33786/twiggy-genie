@@ -1,0 +1,48 @@
+{
+  "scope": "Local HTTP and isolated synthetic partner accounts",
+  "passed": 5,
+  "failed": 0,
+  "cases": [
+    {
+      "name": "Partner signup/login has role-specific cookie and only owner session",
+      "pass": true,
+      "ms": 1785,
+      "evidence": [
+        "customer token/cookie rejected",
+        "partner cookie not accepted by customer",
+        "valid/invalid login + logout"
+      ]
+    },
+    {
+      "name": "Dashboard, menu and orders isolated between partners",
+      "pass": true,
+      "ms": 470,
+      "evidence": "Foreign IDs rejected; original immutable quote and other menu preserved."
+    },
+    {
+      "name": "Partner order states and completed-only simulated receipts",
+      "pass": true,
+      "ms": 447,
+      "evidence": {
+        "increment": 816,
+        "completed": 2,
+        "rejected": 1
+      }
+    },
+    {
+      "name": "Partner CSRF and input validation reject without mutation",
+      "pass": true,
+      "ms": 403,
+      "evidence": "403 cross-site; type, negative price and extra field rejected."
+    },
+    {
+      "name": "Two one-click demos create separate synthetic restaurant accounts",
+      "pass": true,
+      "ms": 144,
+      "evidence": [
+        "Mumbai",
+        "Chennai"
+      ]
+    }
+  ]
+}
