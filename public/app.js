@@ -10,6 +10,7 @@ const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR
 let profile, mode = 'login', queuedDraft = '', currentOrder = null;
 let accountVersion = 0, activeChat, leaving = false;
 let tracker = 0, lastStatus = null;
+const CHAT_TIMEOUT_MS = 24000;
 function stopTracking() { clearTimeout(tracker); tracker = 0; }
 const el = (tag, classes, content) => {
   const node = document.createElement(tag);
@@ -42,6 +43,7 @@ async function chatRequest(message, onDelta, onTool, signal) {
   if (!r.ok || !r.headers.get('Content-Type')?.includes('text/event-stream') || !r.body) {
     const json = await r.json().catch(() => ({}));
     if (!r.ok) throw Object.assign(new Error(json.error?.message || (typeof json.error === 'string' && json.error) || json.message || 'Something didn’t work. Please try again.'), { status: r.status });
+    if (typeof json?.reply !== 'string') throw new Error('Genie did not return a reply.');
     return json;
   }
   const reader = r.body.pipeThrough(new TextDecoderStream()).getReader();
@@ -60,20 +62,23 @@ async function chatRequest(message, onDelta, onTool, signal) {
     if (kind === 'error') throw new Error(value?.error?.message || (typeof value?.error === 'string' ? value.error : '') || value?.message || 'The reply ended early. Please try again.');
   }
   try {
-    while (true) {
+    while (!final) {
       const { value, done } = await reader.read();
       if (done) break;
       buffer += value;
       const chunks = buffer.split(/\r?\n\r?\n/);
       buffer = chunks.pop();
-      for (const chunk of chunks) event(chunk);
+      for (const chunk of chunks) {
+        event(chunk);
+        if (final) break;
+      }
     }
-    if (buffer.trim()) event(buffer);
+    if (!final && buffer.trim()) event(buffer);
   } finally {
-    await reader.cancel().catch(() => {});
+    void reader.cancel().catch(() => {});
     reader.releaseLock();
   }
-  if (!final) throw new Error('The reply ended early. Please try again.');
+  if (typeof final?.reply !== 'string') throw new Error('The reply ended early.');
   return final;
 }
 function account(p) {
@@ -106,6 +111,7 @@ function clearAccount(message) {
   dom.input.value = '';
   dom.send.disabled = false;
   dom.messages.removeAttribute('aria-busy');
+  $('request-status').textContent = '';
   dom.messages.replaceChildren();
   $('order-card').hidden = true;
   $('order-state').textContent = '';
@@ -144,14 +150,23 @@ function openAuth() {
   setMode('login');
   dom.auth.showModal();
 }
-function moveToLatest() {
-  dom.messages.scrollTop = dom.messages.scrollHeight;
+let followConversation = true, scrollFrame = 0;
+dom.messages.addEventListener('scroll', () => {
+  followConversation = dom.messages.scrollHeight - dom.messages.clientHeight - dom.messages.scrollTop < 56;
+}, { passive:true });
+function moveToLatest(force = false) {
+  if (force) followConversation = true;
+  if (!followConversation || scrollFrame) return;
+  scrollFrame = window.requestAnimationFrame(() => {
+    scrollFrame = 0;
+    if (followConversation) dom.messages.scrollTop = dom.messages.scrollHeight;
+  });
 }
 function bubble(kind, value) {
   const b = el('article', 'bubble ' + kind);
   b.append(el('span', null, kind === 'you' ? 'YOU' : kind === 'error' ? 'NOT SENT' : 'GENIE'), el('p', null, value));
   dom.messages.append(b);
-  moveToLatest();
+  moveToLatest(kind === 'you');
   return b;
 }
 function traceDetail(parent, trace) {
@@ -266,16 +281,21 @@ function button(label, classes, onClick) {
   b.addEventListener('click', onClick);
   return b;
 }
-let historyFetch = 0;
+let historyFetch = 0, historyPending = null, historyAgain = false;
 async function loadHistory() {
   const section = $('order-history'), list = $('history-list');
   if (!profile) {
     historyFetch++;
+    historyPending = null;
+    historyAgain = false;
     section.hidden = true;
     list.replaceChildren();
     return;
   }
-  const sequence = ++historyFetch, version = accountVersion;
+  const version = accountVersion;
+  if (historyPending === version) { historyAgain = true; return; }
+  const sequence = ++historyFetch;
+  historyPending = version;
   section.hidden = false;
   if (!list.childElementCount) list.append(el('p', 'history-meta', 'Loading recent orders…'));
   $('history-refresh').disabled = true;
@@ -320,7 +340,11 @@ async function loadHistory() {
   } catch {
     if (sequence === historyFetch && version === accountVersion) list.replaceChildren(el('p', 'history-meta', 'Couldn’t load your orders. Try Refresh.'));
   } finally {
-    if (sequence === historyFetch && version === accountVersion) $('history-refresh').disabled = false;
+    if (sequence === historyFetch && version === accountVersion) {
+      $('history-refresh').disabled = false;
+      historyPending = null;
+      if (historyAgain) { historyAgain = false; void loadHistory(); }
+    }
   }
 }
 $('history-refresh').addEventListener('click', loadHistory);
@@ -421,20 +445,103 @@ function renderOrder(order) {
   if (lastStatus !== status && ['delivered','cancelled'].includes(status)) void loadHistory();
   lastStatus = status;
   stopTracking();
-  if (profile && currentOrder && !['delivered','cancelled'].includes(status)) {
-    const version = accountVersion, id = currentOrder;
-    tracker = setTimeout(async () => {
-      if (version !== accountVersion || id !== currentOrder || !profile) return;
-      try {
-        const r = await api('orders/' + encodeURIComponent(id));
-        if (version === accountVersion && id === currentOrder && r.order) {
-          const next = String(r.order.status || '').toLowerCase().replaceAll('_',' ');
-          if (next && next !== lastStatus) bubble('genie', 'Order update: ' + next + '.');
-          renderOrder(r.order);
-        }
-      } catch { /* The manual refresh remains available after a network error. */ }
-    }, 5000);
+  if (profile && currentOrder && !['delivered','cancelled'].includes(status)) scheduleTracking(currentOrder, accountVersion);
+}
+function scheduleTracking(id, version, delay = 5000) {
+  tracker = setTimeout(async () => {
+    tracker = 0;
+    if (version !== accountVersion || id !== currentOrder || !profile) return;
+    if (document.hidden || activeChat) {
+      scheduleTracking(id, version, document.hidden ? 12000 : 4500);
+      return;
+    }
+    try {
+      const r = await api('orders/' + encodeURIComponent(id));
+      if (version === accountVersion && id === currentOrder && r.order) {
+        const next = orderStatus(r.order);
+        if (next && next !== lastStatus) bubble('genie', 'Order update: ' + next + '.');
+        renderOrder(r.order);
+      }
+    } catch {
+      if (version === accountVersion && id === currentOrder && profile) scheduleTracking(id,version,12000);
+    }
+  },delay);
+}
+const progressLabels = Object.freeze({
+  view_cart:'Reading your cart…',
+  search_restaurants:'Finding meals that match…',
+  get_menu:'Checking the menu…',
+  add_to_cart:'Updating your cart…',
+  preview_order:'Calculating the full total…',
+  place_order:'Checking the demo order…',
+  track_order:'Checking order status…',
+  cancel_order:'Checking the cancellation…'
+});
+const orderSensitive = text => /\b(?:yes|confirm|place (?:it|the order)|go ahead|cancel|haan(?:ji)?|han|ha|kar do|pakka|laga do)\b|हाँ|हां|कर दो/i.test(text);
+function pendingTurn(controller) {
+  const bubbleNode = bubble('genie pending', 'Sending to Genie…');
+  const phase = bubbleNode.querySelector('p');
+  const footer = el('div','pending-footer');
+  const elapsed = el('span','pending-elapsed');
+  elapsed.setAttribute('aria-hidden','true');
+  const stop = button('Stop waiting','ghost stop-waiting', () => controller.abort('user'));
+  stop.setAttribute('title','Stops waiting in this browser, not the demo order');
+  footer.append(elapsed,stop);
+  bubbleNode.append(footer);
+  const live = $('request-status');
+  live.textContent = 'Sending to Genie.';
+  const started = performance.now();
+  let lastPhase = 'Sending to Genie…';
+  let streaming = false;
+  const tick = setInterval(() => {
+    const seconds = Math.floor((performance.now() - started) / 1000);
+    elapsed.textContent = seconds < 2 ? '' : seconds + 's elapsed';
+    if (seconds >= 8 && !streaming && lastPhase === 'Sending to Genie…') {
+      lastPhase = 'Still waiting for Genie…';
+      phase.textContent = lastPhase;
+      live.textContent = lastPhase;
+    }
+  }, 1000);
+  return {
+    tool(tool) {
+      if (streaming) return;
+      const phaseName = progressLabels[tool?.name || tool?.tool];
+      if (typeof phaseName !== 'string' || phaseName === lastPhase) return;
+      lastPhase = phaseName;
+      phase.textContent = phaseName;
+      live.textContent = phaseName;
+    },
+    partial(text) {
+      if (!streaming) { streaming = true; live.textContent = 'Reply arriving.'; }
+      phase.textContent = text;
+      moveToLatest();
+    },
+    close(clearLive) { clearInterval(tick); if (clearLive) live.textContent = ''; bubbleNode.remove(); }
+  };
+}
+function offerRecovery(error, reason, message, checkoutRisk) {
+  const explanation = reason === 'user' ? 'Stopped waiting for a reply.'
+    : reason === 'timeout' ? 'Genie took too long to reply.'
+    : error.status === 429 ? 'Genie is busy. Wait a moment before trying again.'
+    : 'Couldn’t finish this request.';
+  const notice = bubble('error', explanation + (checkoutRisk
+    ? ' This doesn’t cancel a demo order. Check Recent orders before trying again. If it isn’t shown yet, refresh before placing another order.'
+    : ' Review your message before trying again.'));
+  if (checkoutRisk) {
+    const check = button('Check recent orders','ghost recovery-button', () => {
+      if (!profile) return;
+      void loadHistory();
+      $('order-history').scrollIntoView({block:'nearest'});
+    });
+    notice.append(check);
+    if (/^\s*(?:yes|confirm)\s*$/i.test(dom.input.value)) dom.input.value = '';
+  } else {
+    notice.append(button('Edit message','ghost recovery-button', () => {
+      if (profile) draftMessage(message);
+    }));
+    if (!dom.input.value) dom.input.value = message;
   }
+  moveToLatest();
 }
 async function submitChat(message) {
   if (dom.send.disabled || leaving) return;
@@ -442,34 +549,37 @@ async function submitChat(message) {
   const version = accountVersion;
   const controller = new AbortController();
   activeChat = controller;
-  dom.cart.querySelector('.confirmation-actions')?.remove();
+  const previousActions = dom.cart.querySelector('.confirmation-actions');
+  const checkoutRisk = Boolean(previousActions) || orderSensitive(message);
+  previousActions?.remove();
   dom.cart.querySelector('.notice')?.remove();
   for (const button of dom.messages.querySelectorAll('.rec-card')) button.disabled = true;
   dom.input.value = '';
   dom.send.disabled = true;
   dom.messages.setAttribute('aria-busy', 'true');
   bubble('you', message);
-  const pending = bubble('genie pending', 'Checking your request…');
+  const pending = pendingTurn(controller);
+  const deadline = setTimeout(() => controller.abort('timeout'), CHAT_TIMEOUT_MS);
   try {
     let partial = '';
     const result = await chatRequest(message, delta => {
-      if (version !== accountVersion || !delta) return;
+      if (version !== accountVersion || controller.signal.aborted || typeof delta !== 'string' || !delta) return;
       partial += delta;
-      pending.querySelector('p').textContent = partial;
-      moveToLatest();
+      pending.partial(partial);
     }, tool => {
-      if (version !== accountVersion || partial) return;
-      const name = String(tool?.name || tool?.tool || '').replaceAll('_', ' ');
-      if (name) pending.querySelector('p').textContent = 'Genie: ' + name + '…';
+      if (version === accountVersion && !controller.signal.aborted) pending.tool(tool);
     }, controller.signal);
     if (version !== accountVersion) return;
-    pending.remove();
+    if (controller.signal.aborted) throw new Error('Request stopped');
     const reply = bubble('genie', result.reply || 'No reply yet.');
     recommendationCards(reply, result.suggestions);
     traceDetail(reply, result.trace);
     addListen(reply, result.reply);
     if ('cart' in result) renderCart(result.cart, result.preview);
-    if (result.order) { renderOrder(result.order); void loadHistory(); }
+    if (result.order) {
+      renderOrder(result.order);
+      if (!['delivered','cancelled'].includes(orderStatus(result.order))) void loadHistory();
+    }
     if (result.preview) {
       const review = el('button', 'button ghost review-link', 'Review cart and total');
       review.type = 'button';
@@ -478,16 +588,16 @@ async function submitChat(message) {
       moveToLatest();
     }
   } catch (e) {
-    pending.remove();
     if (version !== accountVersion) return;
     if (e.status === 401) {
       clearAccount('Your session ended. Sign in to start a new chat.');
       openAuth();
       return;
     }
-    bubble('error', e.message);
-    dom.input.value = message;
+    offerRecovery(e,controller.signal.reason,message,checkoutRisk);
   } finally {
+    clearTimeout(deadline);
+    pending.close(activeChat === controller && accountVersion === version);
     if (activeChat === controller && accountVersion === version) {
       activeChat = null;
       dom.send.disabled = false;

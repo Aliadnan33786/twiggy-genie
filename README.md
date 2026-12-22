@@ -267,3 +267,11 @@ no shared demo login or public static password is used.
 
 See [SECURITY.md](SECURITY.md) for the scoped security review, open-source
 tool results and reproduction commands.
+
+## Response reliability and performance
+
+See [PERFORMANCE.md](PERFORMANCE.md) for the hosted slow-response reproduction,
+database round-trip improvements, regional placement, SSE completion/timeout
+hardening and the nutrition-question regression. Genie responds with real
+menu options or a useful clarification, rather than inventing unavailable
+nutrition information or silently modifying an unrelated cart.

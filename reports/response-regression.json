@@ -1,0 +1,189 @@
+{
+  "mode": "Actual local HTTP, isolated SQLite; deterministic fixed inputs or simulated hung provider only",
+  "suites": [
+    [
+      "judge",
+      "PASS"
+    ],
+    [
+      "ranking",
+      "PASS"
+    ],
+    [
+      "repeat-smoke",
+      "PASS"
+    ],
+    [
+      "repeat-isolation-smoke",
+      "PASS"
+    ],
+    [
+      "support-smoke",
+      "PASS"
+    ],
+    [
+      "projection-smoke",
+      "PASS"
+    ],
+    [
+      "domain-smoke",
+      "PASS"
+    ],
+    [
+      "safety-invariants",
+      "PASS"
+    ],
+    [
+      "security-perimeter-smoke",
+      "PASS"
+    ],
+    [
+      "smoke",
+      "PASS"
+    ],
+    [
+      "budget-smoke",
+      "PASS"
+    ],
+    [
+      "concurrency-smoke",
+      "PASS"
+    ],
+    [
+      "eval",
+      "PASS"
+    ],
+    [
+      "chat-stream-smoke",
+      "PASS"
+    ],
+    [
+      "question-smoke",
+      "PASS"
+    ]
+  ],
+  "judge": {
+    "mode": "local SQLite; simulated orders; deterministic Genie; official SDK HTTP MCP",
+    "attempted": 18,
+    "passed": 18,
+    "failed": 0
+  },
+  "ranking": {
+    "passed": 6,
+    "failed": 0
+  },
+  "eval": {
+    "baseUrl": "http://127.0.0.1:47439",
+    "attempted": 40,
+    "counts": {
+      "pass": 33,
+      "fail": 0,
+      "manual-review": 7,
+      "error": 0
+    },
+    "verifiedSuccessRate": 0.825,
+    "sampleCasesWithConstraintViolation": 0,
+    "constraintViolations": 0,
+    "meanToolCalls": {
+      "average": 2.8,
+      "measured": 40
+    },
+    "meanChatMs": {
+      "average": 115.325,
+      "measured": 40
+    },
+    "meanEndToEndMs": {
+      "average": 175.15,
+      "measured": 40
+    },
+    "meanUsd": {
+      "average": 0,
+      "measured": 40
+    },
+    "modeCounts": {
+      "deterministic": 40
+    }
+  },
+  "http": {
+    "passed": 5,
+    "failed": 0,
+    "tests": [
+      {
+        "name": "Auth: signup cookie, logout, correct and wrong login",
+        "pass": true,
+        "evidence": "201 signup → 200 session/logout → 401 old session and wrong password → 200 valid login.",
+        "ms": 744
+      },
+      {
+        "name": "User nutrition typo provides alternatives or truthful answer without cart mutation",
+        "pass": true,
+        "evidence": {
+          "query": "i need something under 400 with high protien and low caloeries",
+          "decision": "alternative",
+          "suggestions": 3,
+          "existingCartPreserved": true,
+          "reply": "Twiggy’s menu doesn’t list nutrition values, so I can’t verify which dishes are high-protein or low-calorie. Here are menu options that fit your other limits, not verified nutrition matches:\n1. Millet Khichdi (Large) from Urban Kitchen 14 (₹245 total with fees, 19 min)\n2. Paneer Tikka Salad (Large) from Urban Kitchen 14 (₹245 total with fees, 27 min)\n3. Sprouts Chaat (Combo) from Urban Kitchen 14 (₹245 total with fees, 27 min)\nPick a number to add that option and preview the total. I haven’t changed your cart."
+        },
+        "ms": 233
+      },
+      {
+        "name": "Help, ambiguity, unavailable nutrition quantity and cuisines are read-only",
+        "pass": true,
+        "evidence": [
+          {
+            "q": "what can you do?",
+            "decision": "clarify",
+            "reply": "I can find Twiggy dishes by cuisine, diet, budget including fees, and delivery time. I can also show your cart or track an order. Try “show vegetarian dishes under ₹300”."
+          },
+          {
+            "q": "something nice",
+            "decision": "clarify",
+            "reply": "What sounds good: a cuisine, a dish, or a total budget including fees?"
+          },
+          {
+            "q": "how much protein is in this?",
+            "decision": "clarify",
+            "reply": "Twiggy’s menu doesn’t list nutrition values, so I can’t verify which dishes are high-protein or low-calorie. I can check actual menu prices and delivery estimates instead."
+          },
+          {
+            "q": "What cuisines are available?",
+            "decision": "clarify",
+            "reply": "I found cuisine categories with options within your settings in Mumbai: Biryani, Chinese, Healthy, Seafood, South Indian, Street Food. Which would you like to see?"
+          }
+        ],
+        "ms": 94
+      },
+      {
+        "name": "Normal SSE emits connected, tool trace and one terminal final on order preview",
+        "pass": true,
+        "evidence": {
+          "firstMs": 20,
+          "totalMs": 20,
+          "events": [
+            "tool",
+            "tool",
+            "tool",
+            "tool",
+            "final"
+          ]
+        },
+        "ms": 29
+      },
+      {
+        "name": "Intentionally unresponsive local model returns bounded deterministic SSE fallback with progress",
+        "pass": true,
+        "evidence": {
+          "firstMs": 29,
+          "totalMs": 8199,
+          "events": [
+            "tool",
+            "tool",
+            "final"
+          ],
+          "heartbeat": true
+        },
+        "ms": 8416
+      }
+    ]
+  }
+}

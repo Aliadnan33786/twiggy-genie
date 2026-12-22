@@ -1,1 +1,7 @@
-{"framework":"express","installCommand":"npm ci"}
+{
+  "framework": "express",
+  "installCommand": "npm ci",
+  "regions": [
+    "sin1"
+  ]
+}

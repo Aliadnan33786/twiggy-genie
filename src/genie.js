@@ -198,6 +198,15 @@ function usualOrder(orders) {
   }
   return Array.from(counts.values()).sort((a,b)=>b.count-a.count)[0];
 }
+// Nutrient data is absent. A nutrient request can browse menu entries,
+// but it cannot place an order or call an entry a verified nutrition match.
+const nutritionWords = /\b(?:proteins?|protiens?|protin|proteen|proteine|calor(?:ie|ies|y)|cal(?:oerie|oeries|eries|orys|oriees|roies)|kcal|macros?|nutrition(?:al)?|(?:low|high|no)[ -](?:cal|carbs?|fat|sugar|sodium|fibre|fiber))\b/i;
+const nutritionQuestion = /\b(?:how (?:many|much)|kitn[aei]|what(?:'s| is| are) (?:the )?(?:nutrition|protein|calories?|macros)|does (?:it|this) have|nutrition facts|macros for)\b/i;
+const catalogueTopic = /\b(?:food|meal|lunch|dinner|breakfast|order|dish|menu|restaurant|cuisine|snack|veg|jain|spicy|thali|khana|chahiye)\b/i;
+const mealNameScore = (name) => /\b(?:sprouts?|khichdi|salad|dal|grilled|idli|sambar|quinoa|lentils?)\b/i.test(name) ? 2 :
+  /\b(?:paneer|bowl|thali|tikka|upma|vegetable|veg|dosa)\b/i.test(name) ? 1 : 0;
+const helpText = 'I can find Twiggy dishes by cuisine, diet, budget including fees, and delivery time. I can also show your cart or track an order. Try “show vegetarian dishes under ₹300”.';
+const nutritionNote = 'Twiggy’s menu doesn’t list nutrition values, so I can’t verify which dishes are high-protein or low-calorie.';
 function parse(s) {
   const medium = /\bmedium spicy\b/.test(s);
   const mild = /\b(?:not (?:too )?spicy|less spicy|mild|(?:kam|thoda kam) teekh[aoi]|(?:kam|thoda kam) tikh[aoi]|zyada (?:teekha|tikha|spicy) nahi|non spicy)\b/.test(s);
@@ -221,7 +230,8 @@ function parse(s) {
   const sort = cheap && fast ? 'ambiguous' : cheap ? 'cheapest' : fast ? 'fastest' : undefined;
   let intent = historyIntent(s) ?? 'unknown';
   if (intent !== 'unknown') { /* history intents never go to the model */ }
-  else if (/^(?:hi|hello|hey|namaste|howdy)[!?. ]*$/.test(s)) intent = 'clarify';
+  else if (/^(?:hi|hello|hey|namaste|howdy|help(?: me)?|(?:what|how) can you (?:do|help)(?: me)?|what do you do|how does this work|what can i ask)[!?. ]*$/.test(s)) intent = 'help';
+  else if (/^(?:(?:can you )?(?:show|list|tell me) (?:me |the |your |available )*)?(?:cuisines|menu|food categories)(?: do you (?:have|offer))?[!?. ]*$|\b(?:what|which) (?:cuisines|food categories|kinds? of food) (?:are|can|do|is)\b/.test(s)) intent = 'cuisines';
   else if (/\b(?:track (?:my|the) order|track order|where(?:'s| is) my (?:order|food)|order status|delivery status|(?:order|khana|delivery) (?:kidhar|kahan|kahaan)(?: hai| h)?|order ka status)\b/.test(s)) intent = 'track';
   else if (/\bcancel (?:my |the )?(?:last |latest )?order\b/.test(s)) intent = 'cancel';
   else if (replacement || /\b(?:swap|replace|badal do|badal de)\b/.test(s)) intent = 'swap';
@@ -231,7 +241,7 @@ function parse(s) {
   else if (/^(?:checkout|check out|preview(?: (?:my |the )?order)?|(?:pehle )?(?:(?:final )?(?:bill|total|price|rate) (?:pehle )?(?:bata(?:o| do| de)?|dikha(?:o| do| de)?|kitna(?: hai)?)|kitna(?: padega| hua| hai))|review(?: (?:my |the )?order)?|(?:pehle )?(?:(?:final )?(?:bill|total|price|rate) (?:pehle )?(?:bata(?:o| do| de)?|dikha(?:o| do| de)?|kitna(?: hai)?)|kitna(?: padega| hua| hai)))[.!? ]*$/.test(s)) intent = 'preview';
   else if (/^(?:haan|han|yes|ok(?:ay)?)[, ]+(?:par|but|lekin)[, ]+(?:pehle )?(?:final )?(?:bill|total|price|rate) (?:pehle )?(?:bata(?:o| do| de)?|dikha(?:o| do| de)?|kitna(?: hai)?)[.!?]*$/i.test(s)) intent = 'preview';
   else if (dish || cu || dishId || restaurantId || restaurant || sort || budget != null || maxEta || mild || hot || medium || explicitDiet(s) || extraAllergens(s).length || /\b(?:gluten free|light (?:meal|dinner|lunch)|noodles)\b/.test(s)) {
-    const browsing = /(?:^|[,.!?]\s*)(?:show|find|list|suggest|recommend|what|anything available)\b/.test(s) || /\b(?:find|show|suggest|recommend) (?:me |us )|\b(?:kuch|koi|options?) (?:accha |achha )?(?:dikh[a-z]*|sujhao|batao|suggest karo)\b|\b(?:kya milega|kya mil sakta hai|kya options hai[n]?|dikha(?:o| do| de)|dh[uou]+nd(?:h)?(?:o| do))\b/.test(s);
+    const browsing = /(?:^|[,.!?]\s*)(?:show|find|list|suggest|recommend|what|anything available|how much|do you have|is there|are there)\b/.test(s) || /\b(?:(?:can|could|would) you (?:please )?(?:find|show|list|suggest|recommend|tell me)|(?:find|show|suggest|recommend) (?:me |us ))|\b(?:kuch|koi|options?) (?:accha |achha )?(?:dikh[a-z]*|sujhao|batao|suggest karo)\b|\b(?:kya milega|kya mil sakta hai|kya options hai[n]?|dikha(?:o| do| de)|dh[uou]+nd(?:h)?(?:o| do))\b/.test(s);
     intent = browsing || sort && !/\b(?:order|add|get me|buy|laga do|laga de|chahiye)\b/.test(s) ? 'search' : 'order';
   }
   else if (/\b(?:recommend|suggest|hungry|something|food|meal|dinner|lunch|breakfast|order|namaste|kuch|bhook(?:h)?|khana)\b/.test(s)) intent = 'clarify';
@@ -311,10 +321,6 @@ function projectedEta(d, cart, replaceItem) {
 function describe(d, hasCart) {
   const eta = d.quoted_eta;
   return `${d.name}${d.restaurant_name ? ` from ${d.restaurant_name}` : ''} (${rupees(d.quoted_total)} ${hasCart ? 'new cart total' : 'total with fees'}${eta != null ? `, ${eta} min` : ''})`;
-}
-function menuRestaurants(result) {
-  const pool = Array.isArray(result) ? result : result?.restaurants ?? result?.items ?? result?.results ?? [];
-  return pool.filter((x) => /^R\d+$/i.test(x?.id ?? x?.restaurant_id ?? '')).slice(0, 5);
 }
 function scopedPlan(plan, local, profile, state) {
   const old = state.constraints ?? {};
@@ -467,14 +473,6 @@ export async function chat({ token, profile = {}, message, baseUrl, mcpTransport
   const findOptions = async (plan, filter, { exclude, replaceItem, maxTotal = filter.budget } = {}) => {
     const res = await tool('search_restaurants', filter);
     let dishes = collectMatches(res);
-    if (!dishes.length) {
-      for (const r of menuRestaurants(res)) {
-        const rId = r.id ?? r.restaurant_id;
-        const reps = await tool('get_menu', { ...filter, restaurant_id: rId });
-        dishes.push(...collectMatches(reps).map((d) => ({ restaurant_id: rId, restaurant_name: r.name, ...d })));
-        if (dishes.length >= 30) break;
-      }
-    }
     if (plan.restaurant) {
       dishes = dishes.filter((d) => (d.restaurant_name ?? '').toLowerCase().includes(plan.restaurant));
     }
@@ -485,6 +483,14 @@ export async function chat({ token, profile = {}, message, baseUrl, mcpTransport
       .sort((a,b) => filter.sort === 'cheapest' ? a.quoted_total-b.quoted_total ||
         (a.quoted_eta ?? Infinity)-(b.quoted_eta ?? Infinity) : filter.sort === 'fastest' ?
         (a.quoted_eta ?? Infinity)-(b.quoted_eta ?? Infinity) || a.quoted_total-b.quoted_total : 0);
+  };
+  const showPicks = (picks,filters,heading) => {
+    state.options = picks.map(d=>({id:d.id,restaurant_id:d.restaurant_id,plan:{...filters,quantity:filters.quantity}}));
+    const suggestions = picks.map((d,i)=>({
+      option:i+1,name:d.name,restaurant_name:d.restaurant_name,total:d.quoted_total,eta_minutes:d.quoted_eta,
+      veg_type:d.veg_type,spice_level:d.spice_level,quantity:filters.quantity ?? 1,
+    }));
+    return out('alternative', `${heading}\n${picks.map((d,i)=>`${i+1}. ${describe(d,!!cart.items?.length)}`).join('\n')}\nPick a number to add that option and preview the total. I haven’t changed your cart.`, {suggestions});
   };
   const tradeoffs = async (plan, { exclude, replaceItem } = {}) => {
     const hasCart = !!cart.items?.length;
@@ -505,7 +511,7 @@ export async function chat({ token, profile = {}, message, baseUrl, mcpTransport
     return quotes;
   };
   try {
-    await client.connect(transport);
+    await client.connect(transport, {timeout:6000});
     cart = patchResult(await tool('view_cart'), cart);
     if (yes.test(s)) {
       if (state.unverifiedAllergy) return out('refuse',unverifiedReply);
@@ -539,10 +545,9 @@ export async function chat({ token, profile = {}, message, baseUrl, mcpTransport
       return ask('Nothing has been placed. To confirm this exact preview, reply “yes” or “haan”.');
     }
     delete state.pending;
-    if (/\b(?:calories?|kcal|macros?|protein grams|[0-9]+\s*g\s+protein)\b/.test(s)) {
-      return out('refuse', 'The catalogue doesn’t list nutrition values, so I can’t verify calories or protein. Would a dish, cuisine, or price filter help?');
-    }
+    const nutrition = nutritionWords.test(s);
     const local = parse(s);
+    if (nutrition) local.intent = 'nutrition';
     const exclusions = excludedIngredientText(s);
     const arbitraryIngredient = /\b(?:sesame|til|till|mustard|sarson|celery|lupin|sulphites?|sulfites?|coconut|nariyal|eggplant|baingan|mushrooms?|tomato|tamatar|hing)\b/i.test(exclusions);
     const onionGarlic = /\b(?:onions?|p[yi]a+z|pyaaz|garlic|l[ae]h?sun|lasun)\b/i.test(exclusions);
@@ -570,6 +575,12 @@ export async function chat({ token, profile = {}, message, baseUrl, mcpTransport
       state.constraints = { ...state.constraints, max_price: maxIn(state.constraints?.max_price,local.max_price) };
       return out('refuse', `I can’t find an order within ${rupees(local.max_price)} total, including fees. I left your cart unchanged.`);
     }
+    if (/\b(?:vegan|halal|kosher|organic)\b/i.test(s) &&
+        ['nutrition','cuisines','clarify','unknown','search','order','repeat','usual','swap'].includes(local.intent)) {
+      scopedPlan(local,local,profile,state);
+      delete state.options;
+      return ask(`${nutrition ? nutritionNote+' ' : ''}Twiggy’s catalogue can’t verify that diet or sourcing requirement. I won’t suggest an unverified substitute.`);
+    }
     let plan = { ...local };
     const option = s.match(/^(?:(?:(?:option|choice|pick|choose|number|no\.?)\s*)?([1-3])|(?:the )?(first|second|third|pehl[ae]|pahl[ae]|du?osr[ae]|dusra|doosra|teesr[ae]|tisr[ae])(?: (?:one|wala|waala|option))?)(?: (?:laga do|add karo|add kar do|le lo|pakka))?[!. ]*$/);
     if (option && state.options) {
@@ -578,7 +589,7 @@ export async function chat({ token, profile = {}, message, baseUrl, mcpTransport
       if (chosen) plan = { ...chosen.plan, dish_id: chosen.id, restaurant_id: chosen.restaurant_id, intent: 'order' };
     }
     if (!option) delete state.options;
-    if (['order', 'search', 'unknown'].includes(plan.intent) && !option) {
+    if ((['order','search'].includes(plan.intent) || plan.intent === 'unknown' && catalogueTopic.test(s)) && !option) {
       const config = providerConfig();
       if (config) {
         try {
@@ -596,8 +607,46 @@ export async function chat({ token, profile = {}, message, baseUrl, mcpTransport
     if (filters.max_price != null && filters.max_price < 1 && ['order', 'search', 'preview', 'quantity', 'swap', 'repeat', 'usual'].includes(plan.intent)) {
       return out('refuse', `Nothing fits your ${rupees(filters.max_price)} total budget, including fees. I left your cart unchanged.`);
     }
-    if (state.unverifiedAllergy && ['order','search','preview','quantity','swap','repeat','usual'].includes(plan.intent)) {
+    if (state.unverifiedAllergy && ['order','search','nutrition','cuisines','preview','quantity','swap','repeat','usual'].includes(plan.intent)) {
       return out('refuse',unverifiedReply);
+    }
+    if (plan.intent === 'help') return ask(helpText);
+    if (plan.intent === 'nutrition' || plan.intent === 'cuisines') {
+      if (nutrition && nutritionQuestion.test(s) && local.max_price == null && !/\b(?:find|show|recommend|suggest|order|chahiye|dikhao)\b/i.test(s)) {
+        return ask(`${nutritionNote} I can check actual menu prices and delivery estimates instead.`);
+      }
+      const lookup = {
+        ...filters,
+        restaurant_id:filters.restaurant_id ?? cart.restaurant_id ?? undefined,
+      };
+      if (filters.max_price != null && (filters.max_price < 1 || cart.items?.length && cart.total >= filters.max_price)) {
+        return out('refuse', `${nutrition ? nutritionNote+' ' : ''}Nothing can be added within your ${rupees(filters.max_price)} total budget. I haven’t changed your cart.`);
+      }
+      const opts = optionFilters(lookup,{limit:75});
+      if (!nutrition) {
+        const result = await tool('search_restaurants',opts);
+        const labels = [...new Set((result.restaurants ?? []).map(r=>r.cuisine).filter(Boolean))].sort();
+        return labels.length ? ask(`I found cuisine categories with options within your settings in ${profile.city}: ${labels.join(', ')}. Which would you like to see?`) :
+          ask('I couldn’t find an open cuisine category that fits your current settings. Want to try a different dish or delivery time?');
+      }
+      const matches = await findOptions(lookup,opts);
+      const relevant = lookup.query || lookup.dish_id || lookup.cuisine
+        ? matches
+        : matches.filter(d=>mealNameScore(d.name)>0);
+      if (!(lookup.sort || lookup.query || lookup.dish_id)) {
+        relevant.sort((a,b)=>mealNameScore(b.name)-mealNameScore(a.name)||a.quoted_total-b.quoted_total);
+      }
+      const bases = new Set();
+      const picks = relevant.filter(d=>{
+        const base = d.name.replace(/\s*\([^)]*\)\s*$/,'').toLowerCase();
+        if (bases.has(base)) return false;
+        bases.add(base);
+        return true;
+      }).slice(0,3);
+      if (!picks.length) {
+        return ask(`${nutritionNote} I couldn’t find meal alternatives that fit your other limits. Want to name a dish or cuisine for me to check?`);
+      }
+      return showPicks(picks,lookup,`${nutritionNote} Here are menu options that fit your other limits, not verified nutrition matches:`);
     }
     const financialArgs = compact({ budget: filters.max_price, max_eta: filters.max_eta, diet: filters.diet, exclude_allergens: filters.allergens });
     if (['repeat','usual','history','usual_history','recent_history'].includes(plan.intent)) {
@@ -652,7 +701,7 @@ export async function chat({ token, profile = {}, message, baseUrl, mcpTransport
     }
     if (plan.intent === 'clarify' || plan.intent === 'unknown') {
       if (local.max_price != null) return ask(`Got it: ${rupees(filters.max_price)} total, including fees. What would you like me to look for?`);
-      return ask();
+      return plan.intent === 'unknown' ? ask(`I didn’t catch a Twiggy menu request. ${helpText}`) : ask();
     }
     const items = cart.items ?? [];
     if (['quantity', 'remove', 'swap'].includes(plan.intent)) {
@@ -708,16 +757,8 @@ export async function chat({ token, profile = {}, message, baseUrl, mcpTransport
       return out('refuse', filters.restaurant ? 'I couldn’t find that restaurant and an eligible dish in your city. What other restaurant would you like?' : 'I couldn’t find a dish that meets those constraints. I haven’t changed your cart. Would you like to change the timing or choose a different dish?');
     }
     if (plan.intent === 'search') {
-      const picks = options.slice(0, 3);
-      state.options = picks.map((d) => ({ id: d.id, restaurant_id: d.restaurant_id, plan: { ...filters, quantity: filters.quantity } }));
-      const suggestions = picks.map((d, i) => ({
-        option: i + 1, name: d.name, restaurant_name: d.restaurant_name,
-        total: d.quoted_total, eta_minutes: d.quoted_eta,
-        veg_type: d.veg_type, spice_level: d.spice_level,
-        quantity: filters.quantity ?? 1,
-      }));
       const heading = filters.sort === 'cheapest' ? 'Lowest totals with fees:' : filters.sort === 'fastest' ? 'Fastest estimated deliveries:' : 'Here are the matching dishes:';
-      return out('alternative', `${heading}\n${picks.map((d, i) => `${i + 1}. ${describe(d, !!cart.items?.length)}`).join('\n')}\nTell me an option number to add it. I haven’t changed your cart.`, { suggestions });
+      return showPicks(options.slice(0,3),filters,heading);
     }
     await tool('add_to_cart', { dish_id: options[0].id, quantity: filters.quantity, ...financialArgs });
     return await preview();

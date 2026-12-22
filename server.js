@@ -154,13 +154,26 @@ app.post('/api/orders/:id/support',limit('support',30),async(req,res)=>{
   } catch(e){ if(e instanceof SupportError)return jsonError(res,e.status,e.message);throw e; }
 });
 app.post('/api/chat',async(req,res)=>{
+  const admittedAt=performance.now();
   const x=await user(req,res);if(!x)return;
   const {message}=z.object({message:z.string().trim().min(1).max(1500)}).strict().parse(req.body);
   if(!await permitRate(res,'chat-user',x.id,24))return;
   const baseUrl=process.env.PUBLIC_BASE_URL||(process.env.VERCEL_URL?'https://'+process.env.VERCEL_URL:'http://127.0.0.1:'+(process.env.PORT||3000));
   const streaming=String(req.get('accept')).includes('text/event-stream');
-  function event(name,value){if(!res.writableEnded)res.write('event: '+name+'\ndata: '+JSON.stringify(value)+'\n\n');}
-  if(streaming){res.set({'Content-Type':'text/event-stream; charset=utf-8','X-Accel-Buffering':'no'});res.flushHeaders();}
+  const writable=()=>!res.writableEnded&&!res.destroyed;
+  function event(name,value){if(writable())res.write('event: '+name+'\ndata: '+JSON.stringify(value)+'\n\n');}
+  let heartbeat;
+  const stopHeartbeat=()=>clearInterval(heartbeat);
+  res.set('Server-Timing',`admission;dur=${(performance.now()-admittedAt).toFixed(1)}`);
+  res.vary('Accept');
+  if(streaming){
+    res.set({'Content-Type':'text/event-stream; charset=utf-8','Cache-Control':'no-store, no-transform','X-Accel-Buffering':'no'});
+    res.flushHeaders();
+    if(writable())res.write(': connected\n\n');
+    heartbeat=setInterval(()=>{if(writable())res.write(': keepalive\n\n');},4_000);
+    heartbeat.unref();
+    res.once('close',stopHeartbeat);
+  }
   try {
     const result=await withChat(x.id,async state=>{
       const [clientTransport,serverTransport]=InMemoryTransport.createLinkedPair();
@@ -170,11 +183,20 @@ app.post('/api/chat',async(req,res)=>{
         return await chat({token:x.token,profile:x.profile,message,baseUrl,state,mcpTransport:clientTransport,onTrace:streaming?(trace)=>event('tool',trace):undefined});
       } finally { await server.close().catch(()=>{}); }
     });
-    if(streaming){event('final',result);res.end();}else res.json(result);
-  }catch(e){if(streaming){event('error',{error:publicError(e)});res.end();}else throw e;}
+    if(streaming){event('final',result);if(writable())res.end();}else if(writable())res.json(result);
+  }catch(e){if(streaming){event('error',{error:publicError(e)});if(writable())res.end();}else throw e;}
+  finally{stopHeartbeat();res.off('close',stopHeartbeat);}
 });
 app.get('/',(_req,res)=>res.sendFile(fileURLToPath(new URL('./public/index.html',import.meta.url))));
-app.use(express.static(fileURLToPath(new URL('./public',import.meta.url)),{index:'index.html'}));
+const assetRoot=fileURLToPath(new URL('./public/assets/',import.meta.url));
+app.use(express.static(fileURLToPath(new URL('./public',import.meta.url)),{
+  index:'index.html',
+  setHeaders(res,file){
+    // These illustrations are public and identical for all visitors. Do not
+    // apply the same policy to unversioned JS, HTML, or private API responses.
+    if(file.startsWith(assetRoot)&&/\.(svg|webp)$/i.test(file))res.setHeader('Cache-Control','public, max-age=3600, s-maxage=86400');
+  },
+}));
 app.use((req,res)=>jsonError(res,404,'Not found.'));
 function publicError(e){
   if(e instanceof CommerceError||e instanceof StoreError||e instanceof SupportError)return e.message;

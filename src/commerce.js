@@ -1,7 +1,7 @@
 import restaurantData from '../data/restaurants.json' with {type:'json'};
 import dishData from '../data/dishes.json' with {type:'json'};
 import { randomBytes, randomUUID } from 'node:crypto';
-import { normalizeDiet, normalizeAllergens, normalizeCity, cityCoordinates, transact, tokenHash } from './store.js';
+import { normalizeDiet, normalizeAllergens, normalizeCity, cityCoordinates, readState, transact, tokenHash } from './store.js';
 
 const restaurantsById = new Map(restaurantData.map(r => [r.id, r]));
 const dishesById = new Map(dishData.map(d => [d.id, d]));
@@ -453,10 +453,13 @@ function repeatOrder(state,args) {
   invalidate(state);
   return { cart:{...cart,budget:policy.budget,cart_version:state.cartVersion} };
 }
+const readTools = new Set(['search_restaurants','get_menu','view_cart','track_order','list_orders']);
 export async function execute(userId, toolName, args = {}) {
   if (!args || typeof args !== 'object' || Array.isArray(args)) fail('INVALID_INPUT','Tool arguments must be an object.');
   const tool = { set_cart_quantity:'update_cart', get_cart:'view_cart', menu:'get_menu', search:'search_restaurants' }[toolName] ?? toolName;
-  return await transact(userId,state => {
+  // Reads need a committed snapshot, not a transaction/lock. Mutations still
+  // validate and update the same current per-user row atomically.
+  return await (readTools.has(tool) ? readState : transact)(userId,state => {
     switch (tool) {
       case 'search_restaurants': return search(state,args);
       case 'get_menu': return menu(state,args);

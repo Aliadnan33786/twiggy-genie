@@ -89,12 +89,22 @@ async function database() {
 async function openDatabase() {
   if (process.env.DATABASE_URL) {
     const { default: postgres } = await import('postgres');
-    const options = { max: 3, prepare: false, connect_timeout: 10, idle_timeout: 15 };
+    const options = { max: 3, prepare: false, connect_timeout: 10, idle_timeout: 45 };
     const sql = postgres(process.env.DATABASE_URL, options);
     // Chat callbacks may invoke the commerce API. Give chat locks a separate pool.
     const chatSql = postgres(process.env.DATABASE_URL, options);
     try {
-      await sql.begin(async tx => {
+      const [schema] = await sql`SELECT
+        to_regclass('twiggy_users') IS NOT NULL AND
+        to_regclass('twiggy_sessions') IS NOT NULL AND
+        to_regclass('twiggy_sessions_user_id') IS NOT NULL AND
+        to_regclass('twiggy_sessions_expires_at') IS NOT NULL AND
+        to_regclass('twiggy_chats') IS NOT NULL AND
+        to_regclass('twiggy_rate_buckets') IS NOT NULL AND
+        to_regclass('twiggy_rate_buckets_expires_at') IS NOT NULL AS ready`;
+      // Existing deployments need one readiness query, not a serialized round
+      // of DDL on every new serverless isolate.
+      if (!schema.ready) await sql.begin(async tx => {
         // Multiple serverless cold starts may attempt schema setup concurrently.
         await tx`select pg_advisory_xact_lock(653942701)`;
         await tx`CREATE TABLE IF NOT EXISTS twiggy_users (
@@ -137,20 +147,34 @@ async function openDatabase() {
         return result.length===1;
       },
       async pruneExpired(cutoff) {
-        await sql`DELETE FROM twiggy_rate_buckets WHERE expires_at<${cutoff}`;
-        await sql`DELETE FROM twiggy_sessions WHERE expires_at<${cutoff}`;
+        await sql`WITH expired_buckets AS (DELETE FROM twiggy_rate_buckets WHERE expires_at<${cutoff})
+          DELETE FROM twiggy_sessions WHERE expires_at<${cutoff}`;
       },
       async withChat(id, fn) {
-        // Commit the FK insert before calling back into authenticated MCP.
-        await chatSql`INSERT INTO twiggy_chats(user_id,state) VALUES (${id},${chatSql.json({})}) ON CONFLICT DO NOTHING`;
         return await chatSql.begin(async tx => {
-          const [row] = await tx`SELECT state FROM twiggy_chats WHERE user_id=${id} FOR UPDATE`;
+          let [row] = await tx`SELECT state FROM twiggy_chats WHERE user_id=${id} FOR UPDATE`;
+          if (!row) {
+            // This first-use insert acquires KEY SHARE on the user, which is
+            // compatible with the NO KEY UPDATE lock used by commerce below.
+            // RETURNING avoids a second read unless another first turn won.
+            [row] = await tx`INSERT INTO twiggy_chats(user_id,state) VALUES (${id},${tx.json({})})
+              ON CONFLICT DO NOTHING RETURNING state`;
+            if (!row) [row] = await tx`SELECT state FROM twiggy_chats WHERE user_id=${id} FOR UPDATE`;
+          }
+          const original = JSON.stringify(row.state);
           const result = await fn(row.state);
-          await tx`UPDATE twiggy_chats SET state=${tx.json(row.state)} WHERE user_id=${id}`;
+          if (original!==JSON.stringify(row.state)) {
+            await tx`UPDATE twiggy_chats SET state=${tx.json(row.state)} WHERE user_id=${id}`;
+          }
           return result;
         });
       },
       async revoke(token) { await sql`DELETE FROM twiggy_sessions WHERE token_hash=${token}`; },
+      async readState(id,fn) {
+        const [row] = await sql`SELECT state FROM twiggy_users WHERE id=${id}`;
+        if (!row) throw new Error('Authentication required.');
+        return await fn(row.state);
+      },
       async transact(id, fn) {
         return await sql.begin(async tx => {
           const [row] = await tx`SELECT state FROM twiggy_users WHERE id=${id} FOR NO KEY UPDATE`;
@@ -238,8 +262,11 @@ async function openDatabase() {
         const row = await serialized(() => get('SELECT state FROM twiggy_chats WHERE user_id=?', id));
         const state = row ? JSON.parse(row.state) : {};
         const result = await fn(state);
-        await serialized(() => run(`INSERT INTO twiggy_chats(user_id,state) VALUES (?,?)
-          ON CONFLICT(user_id) DO UPDATE SET state=excluded.state`, id, JSON.stringify(state)));
+        const updated = JSON.stringify(state);
+        if (updated!==(row?.state ?? '{}')) {
+          await serialized(() => run(`INSERT INTO twiggy_chats(user_id,state) VALUES (?,?)
+            ON CONFLICT(user_id) DO UPDATE SET state=excluded.state`, id, updated));
+        }
         return result;
       });
       chatPending.set(id, next);
@@ -247,6 +274,11 @@ async function openDatabase() {
       finally { if (chatPending.get(id) === next) chatPending.delete(id); }
     },
     revoke(token) { return serialized(() => run('DELETE FROM twiggy_sessions WHERE token_hash=?', token)); },
+    async readState(id,fn) {
+      const row = await serialized(() => get('SELECT state FROM twiggy_users WHERE id=?',id));
+      if (!row) throw new Error('Authentication required.');
+      return await fn(JSON.parse(row.state));
+    },
     transact(id, fn) {
       return serialized(() => transaction(async () => {
         const row = get('SELECT state FROM twiggy_users WHERE id=?', id);
@@ -323,6 +355,10 @@ function validateId(userId) {
 export async function transact(userId, callback) {
   validateId(userId);
   return await (await database()).transact(userId, callback);
+}
+export async function readState(userId, callback) {
+  validateId(userId);
+  return await (await database()).readState(userId,callback);
 }
 export async function withChat(userId, callback) {
   validateId(userId);
