@@ -89,3 +89,15 @@ shopping flow, plus fresh unique demo signup and subsequent login.
 Final ESLint run covered 22 source/test files with zero errors and warnings
 under the configured correctness rules. See [security regression report](reports/security-regression.json)
 and [40-intent report](reports/local-eval-hardened.json).
+
+On the deployed Vercel application, verified the new demo-login page and
+CSP, HSTS, anti-framing and MIME-sniffing headers. A fresh fictional account
+passed signup, session read, logout and subsequent login with Secure,
+HttpOnly, SameSite=Strict cookie. An independent test bearer connected using
+the official remote MCP SDK and discovered all 11 typed tools and returned
+an eligible search. These normal hosted smoke checks exercise the connected
+PostgreSQL deployment; adversarial and race tests remained isolated locally.
+Gitleaks also scanned the staged patch and the 16-commit history after the
+security fix, finding no secrets. Repeated integrated Chromium smoke after
+the final API changes passed all checkout, repeat and support flow assertions,
+with no browser JavaScript errors.

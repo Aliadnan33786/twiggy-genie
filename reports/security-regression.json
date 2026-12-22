@@ -27,7 +27,10 @@
     "version": "8.30.1",
     "historyCommitsScanned": 15,
     "findings": 0,
-    "redacted": true
+    "redacted": true,
+    "stagedFindings": 0,
+    "postFixHistoryCommitsScanned": 16,
+    "postFixHistoryFindings": 0
   },
   "osvScanner": {
     "version": "2.8.1",
@@ -384,5 +387,26 @@
         "deterministic": 40
       }
     }
+  },
+  "repeatedIntegratedChromium": {
+    "desktop": 1366,
+    "mobile": 390,
+    "browserErrors": 0,
+    "orderPreview": true,
+    "declineReapproval": true,
+    "repeatPreview": true,
+    "simulatedSupport": true
+  },
+  "hostedSmoke": {
+    "securityHeaders": true,
+    "httpsSecureHttpOnlySameSiteCookie": true,
+    "signup": true,
+    "session": true,
+    "logout": true,
+    "login": true,
+    "evalToken": true,
+    "typedMcpTools": 11,
+    "search": true,
+    "postgresDeployment": true
   }
 }
