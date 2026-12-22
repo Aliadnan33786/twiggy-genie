@@ -124,3 +124,34 @@ The seven manual-review rows remain conservative: an offline catalogue check
 found no matching eligible dishes for the five constrained searches, one
 nonexistent restaurant name, and the conflicting ₹400/high-value intent.
 These were not added to the automated pass count.
+
+## Premium interface and judge-style stress testing (December 22)
+
+The responsive Genie UI now has clearer onboarding, a personal profile
+summary, itemized payable totals, explicit confirmation buttons, visible MCP
+trace, and automatic browser polling of simulated order stages. The confirmation
+buttons send ordinary chat turns, so they cannot bypass checkout rules. The
+visual browser run timed out before navigation; UI syntax and mocked flows were
+checked, but final mobile/desktop browser verification remains outstanding.
+
+Run the independent judge-style suite (starts its own local isolated server):
+
+```sh
+node scripts/judge-stress.mjs --report=/tmp/twiggy-judge.json
+node scripts/projection-smoke.mjs
+```
+
+**18/18 passed locally** using official SDK Streamable HTTP MCP and Genie HTTP;
+initial 15/18 improved after fixing literal Hinglish approval, named-dish swap,
+Roman-Hindi peanut allergy and caps, and restaurant suffix/quantity ambiguity.
+See [raw judge-style report](reports/judge-stress.json). This is a synthetic
+hidden-test-style regression suite, not the organizer's private tests, a load
+capacity certification, or a live LLM eval. Cases cover closed restaurants,
+Jain/veg/allergens, hostile menus, invalid arguments, ETA and all-in budget
+boundaries, confirmation expiry/replay/isolation, concurrent duplicate checkout,
+high-value reconfirmation, and complex multi-turn edits. Additional targeted
+checks cover retained cart restrictions, alias compatibility and no order on
+ambiguous mixed approval/edit. Roman-Hindi examples: `teen sau ke andar`,
+`moongphali allergy hai`, `haan, order laga do`, `haan but qty do kar do`,
+`abhi mat karo`. Hinglish support is not universal translation, nor a claim
+that every slang phrase will be understood.

@@ -8,7 +8,7 @@ import {InMemoryTransport} from '@modelcontextprotocol/sdk/inMemory.js';
 import {authenticate,createUser,login,revokeToken,cities,withChat} from './src/store.js';
 import {execute,CommerceError} from './src/commerce.js';
 import {chat} from './src/genie.js';
-import {outputSchema} from './src/mcp-schemas.js';
+import {inputSchema,outputSchema,parseRestaurantQuery} from './src/mcp-schemas.js';
 
 const app=express();
 app.disable('x-powered-by');
@@ -70,26 +70,22 @@ app.post('/api/auth/logout',async(req,res)=>{
 });
 app.get('/api/session',async(req,res)=>{const x=await user(req,res);if(!x)return;const cart=await execute(x.id,'view_cart');res.json({profile:x.profile,cart});});
 
-const num=z.number(), str=z.string(), bool=z.boolean(), list=z.array(str);
-const shape=(spec)=>Object.fromEntries(Object.entries(spec).map(([k,v])=>[k,v.optional()]));
-const find={query:str,cuisine:str,city:str,diet:str,veg:bool,jain_friendly:bool,allergens:list,exclude_allergens:list,max_price:num,maxPrice:num,budget:num,min_rating:num,max_eta:num,max_eta_minutes:num,maxEta:num,spice_min:num,spice_max:num,min_spice:num,max_spice:num,restaurant_id:str,restaurantId:str,restaurant_name:str,quantity:num,append_to_cart:bool,replace_dish_id:str,limit:num};
-const patch={dish_id:str,dishId:str,item_id:str,quantity:num,diet:str,allergens:list,exclude_allergens:list,max_total:num,budget:num,max_price:num,max_eta:num,replace_dish_id:str,replaceDishId:str,remove_dish_id:str,replace_with:str};
 const toolSpecs={
-search_restaurants:['Search open restaurants and matching dishes. Use structured price, diet, allergen, rating, spice and ETA filters.',find],
-get_menu:['See eligible dishes for a restaurant by restaurant_id.',find],
-add_to_cart:['Add dish_id and quantity. Server checks diet, allergies, and total.',patch],
-update_cart:['Set quantity (0 removes) or replace a dish in the cart.',patch],
-view_cart:['Inspect the current cart and payable total.',{}],
-preview_order:['Get an expiring checkout confirmation for the current cart. Does not place the order.',{max_total:num,budget:num,max_eta:num,diet:str,exclude_allergens:list}],
-place_order:['Place only after user approval using confirmation_id; another approval is required above ₹2,000.',{confirmation_id:str,confirmationId:str}],
-track_order:['Read the simulated order status using order_id.',{order_id:str,orderId:str}],
-cancel_order:['Cancel an eligible order using order_id.',{order_id:str,orderId:str}],
+search_restaurants:'Search open restaurants and matching dishes. Use structured price, diet, allergen, rating, spice and ETA filters.',
+get_menu:'See eligible dishes for a restaurant by restaurant_id.',
+add_to_cart:'Add dish_id and quantity. Server checks diet, allergies, and total.',
+update_cart:'Set quantity (0 removes) or replace a dish in the cart.',
+view_cart:'Inspect the current cart and payable total.',
+preview_order:'Get an expiring checkout confirmation for the current cart. Does not place the order.',
+place_order:'Place only after user approval using confirmation_id; another approval is required above ₹2,000.',
+track_order:'Read the simulated order status using order_id.',
+cancel_order:'Cancel an eligible order using order_id.',
 };
 // Both external HTTP clients and Genie use the same authenticated MCP tool server.
 function createMcpServerForUser(userId){
   const server=new McpServer({name:'twiggy',version:'1.0.0'});
-  for(const [name,[description,spec]] of Object.entries(toolSpecs)){
-    server.registerTool(name,{description,inputSchema:shape(spec),outputSchema:outputSchema(name)},async(args)=>{
+  for(const [name,description] of Object.entries(toolSpecs)){
+    server.registerTool(name,{description,inputSchema:inputSchema(name),outputSchema:outputSchema(name)},async(args)=>{
       try{
         const data=await execute(userId,name,args);
         return {content:[{type:'text',text:JSON.stringify(data)}],structuredContent:{ok:true,data}};
@@ -113,7 +109,7 @@ app.post('/mcp',async(req,res)=>{
 app.all('/mcp',async(req,res)=>{if(!await user(req,res,true))return;res.set('Allow','POST').status(405).end();});
 app.get('/api/cart',async(req,res)=>{const x=await user(req,res);if(x)res.json({cart:await execute(x.id,'view_cart')});});
 app.get('/api/restaurants',async(req,res)=>{const x=await user(req,res);if(!x)return;
- const args={};for(const [k,v] of Object.entries(req.query))if(typeof v==='string'&&k in find){args[k]=find[k]===num?Number(v):find[k]===bool?v==='true':find[k]===list?v.split(','):v;}
+ const args=parseRestaurantQuery(req.query);
  res.json(await execute(x.id,'search_restaurants',args));
 });
 app.get('/api/restaurants/:id/menu',async(req,res)=>{const x=await user(req,res);if(x)res.json(await execute(x.id,'get_menu',{restaurant_id:req.params.id}));});

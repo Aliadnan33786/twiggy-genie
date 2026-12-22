@@ -8,7 +8,10 @@ const dishesById = new Map(dishData.map(d => [d.id, d]));
 const dishesByRestaurant = new Map(restaurantData.map(r => [r.id, []]));
 for (const dish of dishData) dishesByRestaurant.get(dish.restaurant_id)?.push(dish);
 const knownAllergens = new Set(dishData.flatMap(d => d.allergens ?? []));
-const CONFIRM_MS = Number(process.env.TWIGGY_CONFIRM_TTL_MS) || 5 * 60_000;
+const DEFAULT_CONFIRM_MS = 5 * 60_000;
+const configuredConfirmMs = Number(process.env.TWIGGY_CONFIRM_TTL_MS);
+const CONFIRM_MS = Number.isSafeInteger(configuredConfirmMs) && configuredConfirmMs > 0 ?
+  Math.min(configuredConfirmMs, DEFAULT_CONFIRM_MS) : DEFAULT_CONFIRM_MS;
 const HIGH_VALUE = 2000;
 
 export class CommerceError extends Error {
@@ -17,7 +20,17 @@ export class CommerceError extends Error {
 function fail(code, message) { throw new CommerceError(code, message); }
 const clean = x => String(x ?? '').toLowerCase().replace(/[^\p{L}0-9]+/gu, ' ').trim();
 const idKey = x => String(x ?? '').trim().toUpperCase();
-const read = (args, ...keys) => keys.map(key => args[key]).find(x => x !== undefined && x !== null);
+function read(args, ...keys) {
+  const supplied = keys.filter(key => Object.hasOwn(args,key) && args[key] !== undefined && args[key] !== null);
+  if (!supplied.length) return undefined;
+  const first = args[supplied[0]];
+  const equivalent = x => typeof first === 'string' && typeof x === 'string' ?
+    first.trim().toLowerCase() === x.trim().toLowerCase() : Object.is(first,x);
+  if (supplied.slice(1).some(key => !equivalent(args[key]))) {
+    fail('INVALID_INPUT', `Conflicting values for ${supplied.join(' and ')}.`);
+  }
+  return first;
+}
 const paise = x => Math.round(x * 100);
 function quoteBasket(subtotalP, distanceKm) {
   // Synthetic demo fees, not prices from a live delivery provider.
@@ -44,7 +57,7 @@ function getQuantity(value, fallback = 1, min = 1) {
   return number(value, 'quantity', { min, max: 50, integer: true }) ?? fallback;
 }
 function getId(args, kind) {
-  return idKey(read(args, `${kind}_id`, `${kind}Id`, 'id'));
+  return idKey(read(args, `${kind}_id`, `${kind}Id`, 'id', ...(kind === 'dish' ? ['item_id'] : [])));
 }
 function dietAllows(dish, diet) {
   if (diet === 'jain') return dish.veg_type === 'veg' && dish.jain_friendly === true;
@@ -58,21 +71,28 @@ function allergenProblem(dish, allergens) {
   if (allergens.includes('egg') && dish.veg_type === 'egg') return 'egg';
   return dish.allergens.find(x => allergens.includes(x)) ?? null;
 }
-function policyOf(state, args = {}) {
+function policyOf(state, args = {}, { mutation = false } = {}) {
   const explicitDiet = read(args, 'diet', 'veg_type', 'vegType');
-  const requestedDiet = args.veg === true || args.vegetarian === true || args.veg_only === true ?
-    'veg' : args.jain_friendly === true ? 'jain' : explicitDiet === undefined ? undefined : normalizeDiet(explicitDiet);
+  const requestedDiet = explicitDiet === undefined ? undefined : normalizeDiet(explicitDiet);
   if (requestedDiet === null) fail('INVALID_INPUT', 'Invalid diet.');
-  const requestedAllergens = read(args, 'exclude_allergens','excludeAllergens','avoid_allergens','avoidAllergens','allergens');
-  const requestedBudget = number(read(args,'budget','max_total','maxTotal','max_budget','maxBudget'), 'budget', { min: 1 });
+  const vegetarian = read(args, 'veg', 'vegetarian', 'veg_only');
+  const requestedBudget = number(read(args,'budget','max_total','maxTotal','max_budget','maxBudget',
+    ...(mutation ? ['max_price','maxPrice'] : [])), 'budget', { min: 1 });
   const budget = Math.min(state.profile.budget, state.restrictions?.budget ?? Infinity, requestedBudget ?? Infinity);
-  const requestedEta = number(read(args,'max_eta','maxEta','max_eta_minutes','maxEtaMinutes','eta_minutes','delivery_eta'), 'delivery ETA', { min: 1, max: 600 });
+  const requestedEta = number(read(args,'max_eta','maxEta','max_eta_minutes','maxEtaMinutes','eta_minutes',
+    'delivery_eta','max_delivery_minutes','delivery_eta_minutes'), 'delivery ETA', { min: 1, max: 600 });
   const maxEta = Math.min(state.restrictions?.maxEta ?? Infinity, requestedEta ?? Infinity);
-  const diets = [...new Set([state.profile.diet, ...(state.restrictions?.diets ?? []), ...(requestedDiet ? [requestedDiet] : [])])];
-  const allergens = [...new Set([
-    ...state.profile.allergens, ...(state.restrictions?.allergens ?? []),
-    ...(requestedAllergens === undefined ? [] : normalizeAllergens(requestedAllergens))
-  ])];
+  const diets = [...new Set([state.profile.diet, ...(state.restrictions?.diets ?? []),
+    ...(requestedDiet ? [requestedDiet] : []), ...(vegetarian === true ? ['veg'] : []),
+    ...(args.jain_friendly === true ? ['jain'] : [])])];
+  let requestedAllergens;
+  try {
+    requestedAllergens = ['exclude_allergens','excludeAllergens','avoid_allergens','avoidAllergens','allergens']
+      .filter(key => Object.hasOwn(args,key) && args[key] != null).flatMap(key => normalizeAllergens(args[key]));
+  } catch {
+    fail('INVALID_INPUT','Allergens must be a list of names.');
+  }
+  const allergens = [...new Set([...state.profile.allergens, ...(state.restrictions?.allergens ?? []), ...requestedAllergens])];
   return { budget, diets, allergens, ...(Number.isFinite(maxEta) ? { maxEta } : {}) };
 }
 function disallowReason(dish, policy) {
@@ -84,7 +104,7 @@ function disallowReason(dish, policy) {
 }
 function assertDish(dish, restaurant, state, policy) {
   if (!dish || !restaurant || restaurant.city !== state.profile.city) fail('DISH_NOT_FOUND','Dish not found in your delivery city.');
-  if (!restaurant.is_open) fail('RESTAURANT_CLOSED','This restaurant is closed and cannot take orders.');
+  if (restaurant.is_open !== true) fail('RESTAURANT_CLOSED','This restaurant is closed and cannot take orders.');
   const violation = disallowReason(dish, policy);
   if (violation) fail(violation.code, violation.text);
 }
@@ -133,31 +153,45 @@ function options(args,state) {
   const replacingId = idKey(read(args,'replace_dish_id','replaceDishId'));
   const replacing = state?.items.find(item => item.dish_id === replacingId);
   if (replacingId && !replacing) fail('CART_ITEM_NOT_FOUND','That item is not in your cart.');
+  const appending = read(args,'append_to_cart','appendToCart');
+  if (replacing && appending === true) fail('INVALID_INPUT','Choose append or replacement, not both.');
+  const includeClosed = read(args,'include_closed','includeClosed');
+  if (includeClosed !== undefined && includeClosed === args.open_only) fail('INVALID_INPUT','Conflicting restaurant availability filters.');
+  const minPrice=number(read(args,'min_price','minPrice','price_min'),'minimum price');
+  const maxPrice=number(read(args,'max_price','maxPrice','price_limit','price_max'),'maximum price');
+  const spiceLevel=number(read(args,'spice_level','spiceLevel'),'spice',{min:1,max:5,integer:true});
+  const minSpice=number(read(args,'min_spice','minSpice','min_spice_level','spice_min'),'minimum spice',{min:1,max:5,integer:true});
+  const maxSpice=number(read(args,'max_spice','maxSpice','max_spice_level','spice_max'),'maximum spice',{min:1,max:5,integer:true});
+  if (minPrice > maxPrice || minSpice > maxSpice || spiceLevel < minSpice || spiceLevel > maxSpice) {
+    fail('INVALID_INPUT','Price or spice filters are inconsistent.');
+  }
   return {
-    query:read(args,'query','q','dish_name','dishName'),
-    cuisine:read(args,'cuisine'),
+    query:read(args,'query','q','dish_name','dishName'), cuisine:read(args,'cuisine'),
     restaurantName:read(args,'restaurant_name','restaurantName'),
-    minPrice:number(read(args,'min_price','minPrice'),'minimum price'),
-    maxPrice:number(read(args,'max_price','maxPrice','price_limit'),'maximum price'),
-    maxEta:number(read(args,'max_eta','maxEta','max_eta_minutes','maxEtaMinutes','eta_minutes','delivery_eta'),'delivery ETA',{max:600}),
+    minPrice, maxPrice, minSpice:spiceLevel ?? minSpice, maxSpice:spiceLevel ?? maxSpice,
     minRating:number(read(args,'min_rating','minRating','rating'),'rating',{max:5}),
-    minSpice:number(read(args,'min_spice','spice_min','minSpice','min_spice_level'),'minimum spice',{max:5}),
-    maxSpice:number(read(args,'max_spice','spice_max','maxSpice','max_spice_level'),'maximum spice',{max:5}),
-    includeClosed:args.include_closed === true || args.includeClosed === true || args.open_only === false,
+    includeClosed:includeClosed === true || args.open_only === false,
     limit:number(read(args,'limit'),'result limit',{min:1,max:75,integer:true}) ?? 12,
-    quantity:getQuantity(read(args,'quantity'), replacing?.quantity ?? 1),
-    replacingId, basketAware:!!replacing || args.append_to_cart === true || args.appendToCart === true
+    quantity:getQuantity(read(args,'quantity','qty'), replacing?.quantity ?? 1),
+    replacingId, basketAware:!!replacing || appending === true
   };
 }
 function menuMatches(restaurant, state, policy, filters) {
-  if (!restaurant.is_open && !filters.includeClosed) return [];
+  if (restaurant.is_open !== true && !filters.includeClosed) return [];
   const selected = [];
   const travel = travelFor(restaurant,state.profile);
   const retainedItems = state.items.filter(item => item.dish_id !== filters.replacingId);
   const cartRestaurantId = dishesById.get(retainedItems[0]?.dish_id)?.restaurant_id;
-  const basketCompatible = restaurant.is_open && (!cartRestaurantId || cartRestaurantId === restaurant.id);
+  const basketCompatible = restaurant.is_open === true && (!cartRestaurantId || cartRestaurantId === restaurant.id);
   if (filters.basketAware && !basketCompatible) return [];
-  const existingSubtotalP = basketCompatible ? basketSubtotalP(retainedItems) : 0;
+  // An append or a swap must leave the entire basket within a newly
+  // requested safety/ETA envelope, not just the candidate line.
+  const retainedAllowed = basketCompatible && retainedItems.every(item=>{
+    const d = dishesById.get(item.dish_id);
+    return d && !disallowReason(d,policy) && d.prep_minutes + travel.travel_minutes <= (policy.maxEta ?? Infinity);
+  });
+  if (filters.basketAware && !retainedAllowed) return [];
+  const existingSubtotalP = retainedAllowed ? basketSubtotalP(retainedItems) : 0;
   const retainedQuantities = new Map(retainedItems.map(item=>[item.dish_id,item.quantity]));
   for (const d of dishesByRestaurant.get(restaurant.id) ?? []) {
     if (disallowReason(d, policy)) continue;
@@ -169,11 +203,11 @@ function menuMatches(restaurant, state, policy, filters) {
     const subtotalP = paise(d.price) * filters.quantity;
     const quote = quoteBasket(subtotalP, travel.distance_km);
     const validQuantity = (retainedQuantities.get(d.id) ?? 0) + filters.quantity <= 50;
-    const basketTotal = basketCompatible && validQuantity ? quoteBasket(existingSubtotalP + subtotalP, travel.distance_km).total : null;
+    const basketTotal = retainedAllowed && validQuantity ? quoteBasket(existingSubtotalP + subtotalP, travel.distance_km).total : null;
     if (filters.basketAware && basketTotal === null) continue;
     if (paise(filters.basketAware ? basketTotal : quote.total) > paise(policy.budget)) continue;
     const dish = publicDish(d, restaurant, state.profile, travel);
-    if (dish.eta_minutes > Math.min(filters.maxEta ?? Infinity, policy.maxEta ?? Infinity)) continue;
+    if (dish.eta_minutes > (policy.maxEta ?? Infinity)) continue;
     selected.push({ dish:{ ...dish, ...quote, quantity:filters.quantity, estimated_cart_total:basketTotal,
       ...(filters.replacingId ? {estimated_replacement_total:basketTotal} : {}) }, score });
   }
@@ -187,6 +221,7 @@ function search(state, args) {
   const policy = policyOf(state, args), filters = options(args,state);
   const selectedRestaurants = [], dishes = [];
   const city = normalizeCity(read(args,'city') ?? state.profile.city);
+  if (!city) fail('INVALID_INPUT','Please choose a supported city.');
   if (city !== state.profile.city) return { restaurants: [], dishes: [] };
   const target = idKey(read(args,'restaurant_id','restaurantId'));
   for (const r of restaurantData) {
@@ -214,9 +249,16 @@ function menu(state, args) {
   const id = getId(args,'restaurant');
   const r = restaurantsById.get(id);
   if (!r || r.city !== state.profile.city) fail('RESTAURANT_NOT_FOUND','Restaurant not found in your delivery city.');
-  const filters = { ...options(args,state), includeClosed:true, ...(args.limit === undefined ? {limit:25} : {}) };
+  const filters = { ...options(args,state), ...(args.limit === undefined ? {limit:25} : {}) };
+  if (read(args,'include_closed','includeClosed') === undefined && args.open_only === undefined) filters.includeClosed = true;
   const policy = policyOf(state,args);
-  return { restaurant:publicRestaurant(r,state.profile), dishes:menuMatches(r,state,policy,filters).sort(ranked).slice(0,filters.limit).map(x=>x.dish) };
+  const city = normalizeCity(read(args,'city') ?? state.profile.city);
+  if (!city) fail('INVALID_INPUT','Please choose a supported city.');
+  const matchesRestaurant = r.city === city && r.rating >= (filters.minRating ?? -Infinity) &&
+    (!filters.cuisine || clean(r.cuisine).includes(clean(filters.cuisine))) &&
+    (!filters.restaurantName || clean(r.name).includes(clean(filters.restaurantName)));
+  return { restaurant:publicRestaurant(r,state.profile), dishes:matchesRestaurant ?
+    menuMatches(r,state,policy,filters).sort(ranked).slice(0,filters.limit).map(x=>x.dish) : [] };
 }
 function cartSnapshot(state) {
   const items = state.items.map(item => {
@@ -248,12 +290,30 @@ function enforceCart(state, policy) {
 }
 function invalidate(state) { state.cartVersion++; state.checkout = null; }
 function updateCart(state, args, additive) {
-  const id = getId(args,'dish');
-  const replace = idKey(read(args,'replace_with','replaceWith','replacement_dish_id'));
+  let id = getId(args,'dish');
+  const removal = idKey(read(args,'remove_dish_id'));
+  const explicitReplacement = idKey(read(args,'replace_with','replaceWith','replacement_dish_id'));
+  const alternateReplacement = idKey(read(args,'replace_dish_id','replaceDishId'));
+  let replace = explicitReplacement || alternateReplacement;
+  const chosenQuantity = read(args,'quantity','qty');
+  if (additive && (removal || replace)) fail('INVALID_INPUT','Use update_cart to remove or replace an item.');
+  if (!id && explicitReplacement && alternateReplacement) {
+    id = alternateReplacement; // Explicit target distinguishes this legacy source alias.
+  } else if (explicitReplacement && alternateReplacement && alternateReplacement !== explicitReplacement && alternateReplacement !== id) {
+    fail('INVALID_INPUT','Conflicting replacement dish IDs.');
+  }
+  if (removal) {
+    if ((id && id !== removal) || replace || (chosenQuantity !== undefined && chosenQuantity !== 0)) {
+      fail('INVALID_INPUT','Conflicting cart removal arguments.');
+    }
+    id = removal;
+  }
+  if (!id) fail('INVALID_INPUT','Provide a dish_id.');
+  if (replace && chosenQuantity === 0) fail('INVALID_INPUT','Choose removal or replacement, not both.');
   const index = state.items.findIndex(item => item.dish_id === id);
-  const policy = policyOf(state,args);
+  const policy = policyOf(state,args,{mutation:true});
   if (!additive && index < 0) fail('CART_ITEM_NOT_FOUND','That item is not in your cart.');
-  const quantity = getQuantity(read(args,'quantity','qty'),
+  const quantity = removal ? 0 : getQuantity(chosenQuantity,
     additive ? 1 : state.items[index].quantity, additive ? 1 : 0);
   const target = additive || !replace ? id : replace;
   if (quantity > 0) {
@@ -296,9 +356,12 @@ function previewOrder(state,args) {
 function placeOrder(state,args) {
   const confirmation = read(args,'confirmation_id','confirmationId');
   const checkout = state.checkout;
-  if (typeof confirmation !== 'string' || confirmation.length !== 32 || !checkout ||
-      checkout.hash !== tokenHash(confirmation) || checkout.owner_version !== state.cartVersion || checkout.expires <= Date.now()) {
+  if (typeof confirmation !== 'string' || !/^[A-Za-z0-9_-]{32}$/.test(confirmation) || !checkout ||
+      checkout.hash !== tokenHash(confirmation) || checkout.owner_version !== state.cartVersion) {
     fail('INVALID_CONFIRMATION','Preview your current cart and confirm again.');
+  }
+  if (!Number.isFinite(checkout.expires) || checkout.expires <= Date.now()) {
+    fail('CONFIRMATION_EXPIRED','That confirmation expired. Preview your current cart and confirm again.');
   }
   if (!state.items.length) fail('EMPTY_CART','The cart is empty.');
   const cart = enforceCart(state,policyOf(state));
@@ -324,6 +387,7 @@ function publicOrder(order, now = Date.now()) {
 }
 function orderAction(state,args,cancel) {
   const value = String(read(args,'order_id','orderId','id') ?? '').toLowerCase();
+  if (cancel && !value) fail('INVALID_INPUT','Provide the order_id to cancel.');
   const order = value ? state.orders.find(x=>x.id===value) : state.orders.at(-1);
   if (!order) fail('ORDER_NOT_FOUND','Order not found for this user.');
   if (cancel) {

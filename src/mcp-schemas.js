@@ -59,3 +59,87 @@ export function outputSchema(name) {
   if (!outputs[name]) throw new Error(`Missing MCP output schema: ${name}`);
   return {ok:z.boolean(),data:outputs[name].optional(),error:z.string().optional()};
 }
+
+// Inputs list supported aliases explicitly so typoed restrictions are not silently
+// discarded. Service-level checks still handle conflicting or missing aliases.
+const names = (schema, csv) => Object.fromEntries(csv.split(',').map(name => [name,schema.optional()]));
+const text = z.string().trim().min(1).max(200);
+const inputId = z.string().trim().min(1).max(128);
+const positiveBudget = z.number().finite().min(1).max(100000);
+const unitPrice = z.number().finite().min(0).max(100000);
+const inputEta = z.number().finite().min(1).max(600);
+const rating = z.number().finite().min(0).max(5);
+const spice = z.number().int().min(1).max(5);
+const count = z.number().int().min(1).max(50);
+const list = z.array(z.string().trim().min(1).max(80)).max(25);
+const flags = 'veg,vegetarian,veg_only,jain_friendly';
+const budgetKeys = 'budget,max_total,maxTotal,max_budget,maxBudget';
+const etaKeys = 'max_eta,maxEta,max_eta_minutes,maxEtaMinutes,eta_minutes,delivery_eta,max_delivery_minutes,delivery_eta_minutes';
+const allergenKeys = 'allergens,exclude_allergens,excludeAllergens,avoid_allergens,avoidAllergens';
+const restrictions = {
+  ...names(text,'diet,veg_type,vegType'),
+  ...names(z.boolean(),flags),
+  ...names(list,allergenKeys),
+  ...names(positiveBudget,budgetKeys),
+  ...names(inputEta,etaKeys),
+};
+const findTextKeys = 'query,q,dish_name,dishName,cuisine,city,restaurant_name,restaurantName';
+const findFlags = 'append_to_cart,appendToCart,include_closed,includeClosed,open_only';
+const priceKeys = 'min_price,minPrice,price_min,max_price,maxPrice,price_max,price_limit';
+const spiceKeys = 'min_spice,minSpice,min_spice_level,spice_min,max_spice,maxSpice,max_spice_level,spice_max,spice_level,spiceLevel';
+const ratingKeys = 'min_rating,minRating,rating';
+const searchInput = {
+  ...restrictions,
+  ...names(text,findTextKeys),
+  ...names(inputId,'restaurant_id,restaurantId,replace_dish_id,replaceDishId'),
+  ...names(z.boolean(),findFlags),
+  ...names(unitPrice,priceKeys),
+  ...names(spice,spiceKeys),
+  ...names(rating,ratingKeys),
+  ...names(count,'quantity,qty'),
+  limit:z.number().int().min(1).max(75).optional(),
+};
+const cartMutation = {
+  ...restrictions,
+  ...names(positiveBudget,'max_price,maxPrice'),
+  ...names(inputId,'dish_id,dishId,item_id,id'),
+};
+const orderInput=names(inputId,'order_id,orderId,id');
+const inputShapes = {
+  search_restaurants:searchInput,
+  get_menu:{...searchInput,id:inputId.optional()},
+  add_to_cart:{...cartMutation,...names(count,'quantity,qty')},
+  update_cart:{...cartMutation,
+    ...names(z.number().int().min(0).max(50),'quantity,qty'),
+    ...names(inputId,'replace_with,replaceWith,replacement_dish_id,replace_dish_id,replaceDishId,remove_dish_id')},
+  view_cart:{},
+  preview_order:restrictions,
+  place_order:names(inputId,'confirmation_id,confirmationId'),
+  track_order:orderInput,
+  cancel_order:orderInput,
+};
+const inputs = Object.fromEntries(Object.entries(inputShapes).map(([name, shape])=>[name,z.object(shape).strict()]));
+export function inputSchema(name) {
+  if (!Object.hasOwn(inputs,name)) throw new Error(`Missing MCP input schema: ${name}`);
+  return inputs[name];
+}
+
+const numericQueryKeys = new Set(`${budgetKeys},${etaKeys},${priceKeys},${spiceKeys},${ratingKeys},quantity,qty,limit`.split(','));
+const booleanQueryKeys = new Set(`${flags},${findFlags}`.split(','));
+const listQueryKeys = new Set(allergenKeys.split(','));
+export function parseRestaurantQuery(raw) {
+  const args = {};
+  for (const [key,value] of Object.entries(raw)) {
+    if (!Object.hasOwn(searchInput,key)) continue;
+    if (listQueryKeys.has(key)) {
+      args[key] = (Array.isArray(value) ? value : [value]).flatMap(x => typeof x === 'string' ? x.split(',') : [x]);
+    } else if (numericQueryKeys.has(key) && typeof value === 'string' && value.trim()) {
+      args[key] = Number(value);
+    } else if (booleanQueryKeys.has(key) && ['true','false'].includes(value)) {
+      args[key] = value === 'true';
+    } else {
+      args[key] = value;
+    }
+  }
+  return inputSchema('search_restaurants').parse(args);
+}

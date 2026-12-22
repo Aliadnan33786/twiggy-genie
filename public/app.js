@@ -9,6 +9,8 @@ const path = '/api/';
 const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 });
 let profile, mode = 'login', queuedDraft = '', currentOrder = null;
 let accountVersion = 0;
+let tracker = 0, lastStatus = null;
+function stopTracking() { clearTimeout(tracker); tracker = 0; }
 const el = (tag, classes, content) => {
   const node = document.createElement(tag);
   if (classes) node.className = classes;
@@ -75,6 +77,12 @@ function account(p) {
   accountVersion++;
   dom.account.textContent = profile ? 'Sign out' : 'Sign in';
   $('city-tag').textContent = profile?.city || 'Demo ordering';
+  const summary = $('profile-summary');
+  summary.hidden = !profile;
+  if (profile) {
+    const diets = {veg:'Vegetarian',jain:'Jain',eggetarian:'Eggetarian',nonveg:'No diet restriction'};
+    summary.textContent = [profile.city, diets[profile.diet], currency(profile.budget) + ' default budget', profile.allergens?.length ? 'Avoid: ' + profile.allergens.join(', ') : 'No declared allergens'].filter(Boolean).join(' · ');
+  } else { summary.textContent = ''; stopTracking(); lastStatus = null; }
 }
 function setMode(next) {
   mode = next;
@@ -105,11 +113,12 @@ function bubble(kind, value) {
 function traceDetail(parent, trace) {
   if (!Array.isArray(trace) || trace.length === 0) return;
   const d = el('details', 'trace');
-  d.append(el('summary', null, trace.length + (trace.length === 1 ? ' tool call' : ' tool calls')));
+  d.append(el('summary', null, trace.length + (trace.length === 1 ? ' MCP tool call' : ' MCP tool calls')));
+  d.open = true;
   const list = el('ol', 'trace-list');
   for (const entry of trace) {
     const name = typeof entry === 'string' ? entry : entry?.tool || entry?.name || entry?.toolName || 'Tool';
-    list.append(el('li', null, name));
+    list.append(el('li', null, String(name).replaceAll('_', ' ')));
   }
   d.append(list);
   parent.append(d);
@@ -117,7 +126,7 @@ function traceDetail(parent, trace) {
 function renderCart(cart, preview) {
   const rows = cart?.items || cart?.lines || (Array.isArray(cart) ? cart : []);
   dom.cart.replaceChildren();
-  if (!rows.length) { dom.cart.append(el('p', 'empty', 'Nothing in your cart yet.')); return; }
+  if (!rows.length) { dom.cart.append(el('p', 'empty', 'Nothing in your cart yet.'), el('p', 'cart-empty-note', 'Items, delivery and platform fees appear here when you add a dish.')); return; }
   const ul = el('ul', 'cart-list');
   for (const item of rows) {
     const quantity = item.quantity ?? item.qty ?? 1;
@@ -141,15 +150,61 @@ function renderCart(cart, preview) {
   if (breakdown.childElementCount) {
     dom.cart.append(breakdown, el('p', 'demo-note', 'Demo pricing only. No actual charge.'));
   }
-  if (preview) dom.cart.append(el('p', 'notice', 'Review Genie’s preview, then reply “yes” to confirm.'));
+  if (preview) {
+    const reconfirm = preview.reconfirm_required === true;
+    dom.cart.append(el('p', 'notice', reconfirm ? 'This order needs a second confirmation.' : 'Review the total before you confirm.'));
+    const actions = el('div', 'confirmation-actions');
+    const requiresSecond = !reconfirm && Number(cart.total ?? preview.total) > 2000;
+    const yesLabel = requiresSecond ? 'Continue to confirmation' : 'Place demo order';
+    for (const [label, message, cls] of [[yesLabel, 'yes', 'primary'], ['Not now', 'no', 'ghost']]) {
+      const button = el('button', cls, label);
+      button.type = 'button';
+      button.addEventListener('click', () => {
+        if (dom.send.disabled) return;
+        for (const sibling of actions.children) sibling.disabled = true;
+        dom.input.focus();
+        void submitChat(message);
+      });
+      actions.append(button);
+    }
+    dom.cart.append(actions);
+  }
 }
 function renderOrder(order) {
   if (!order) return;
-  currentOrder = order.id || order.order_id || order.orderId || currentOrder;
+  const newId = order.id || order.order_id || order.orderId || currentOrder;
+  if (newId !== currentOrder) lastStatus = null;
+  currentOrder = newId;
   const status = String(order.status || order.state || 'Placed').toLowerCase().replaceAll('_', ' ');
   $('order-card').hidden = false;
   $('order-state').textContent = status[0].toUpperCase() + status.slice(1);
   $('refresh-order').hidden = !currentOrder;
+  const steps = ['Placed', 'Accepted', 'Preparing', 'Out for delivery', 'Delivered'];
+  const stepIndex = steps.findIndex(step => step.toLowerCase() === status);
+  const progress = $('order-progress');
+  progress.replaceChildren();
+  progress.hidden = stepIndex === -1;
+  if (stepIndex >= 0) steps.forEach((step, i) => {
+    const item = el('li', i < stepIndex ? 'is-past' : null, step);
+    if (i === stepIndex) item.setAttribute('aria-current', 'step');
+    progress.append(item);
+  });
+  lastStatus = status;
+  stopTracking();
+  if (profile && currentOrder && !['delivered','cancelled'].includes(status)) {
+    const version = accountVersion, id = currentOrder;
+    tracker = setTimeout(async () => {
+      if (version !== accountVersion || id !== currentOrder || !profile) return;
+      try {
+        const r = await api('orders/' + encodeURIComponent(id));
+        if (version === accountVersion && id === currentOrder && r.order) {
+          const next = String(r.order.status || '').toLowerCase().replaceAll('_',' ');
+          if (next && next !== lastStatus) bubble('genie', 'Order update: ' + next + '.');
+          renderOrder(r.order);
+        }
+      } catch { /* The manual refresh remains available after a network error. */ }
+    }, 5000);
+  }
 }
 async function submitChat(message) {
   if (dom.send.disabled) return;
@@ -191,6 +246,7 @@ async function submitChat(message) {
   } finally {
     dom.send.disabled = false;
     dom.messages.removeAttribute('aria-busy');
+    for (const button of dom.cart.querySelectorAll('.confirmation-actions button')) button.disabled = false;
     moveToLatest();
   }
 }
