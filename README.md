@@ -155,3 +155,12 @@ ambiguous mixed approval/edit. Roman-Hindi examples: `teen sau ke andar`,
 `moongphali allergy hai`, `haan, order laga do`, `haan but qty do kar do`,
 `abhi mat karo`. Hinglish support is not universal translation, nor a claim
 that every slang phrase will be understood.
+
+The full 40-intent dataset was rerun following the premium/Hinglish update:
+33 verified passes, seven manual reviews, no automated failures or observed
+constraint violations, 2.8 mean traced calls, 46.9 ms mean chat time and 61.7 ms
+mean end-to-end time on this local run (SQLite, no model; $0 provider cost).
+[Raw full regression](reports/local-eval-premium.json). On production the
+premium page, tool discovery, malformed quantity rejection, ₹245 Hinglish
+preview, mixed approval refusal, literal approval and order tracking were
+independently verified. Provider-enabled evaluation remains separate.
