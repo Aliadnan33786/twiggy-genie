@@ -5,10 +5,11 @@ import {McpServer} from '@modelcontextprotocol/sdk/server/mcp.js';
 import {StreamableHTTPServerTransport} from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import {InMemoryTransport} from '@modelcontextprotocol/sdk/inMemory.js';
 import {authenticate,createUser,login,revokeToken,cities,withChat,SESSION_MS,StoreError,takeRateBucket} from './src/store.js';
-import {execute,CommerceError} from './src/commerce.js';
+import {execute,CommerceError,UNVERIFIED_MANUAL_ALLERGY} from './src/commerce.js';
 import {chat} from './src/genie.js';
 import {inputSchema,outputSchema,parseRestaurantQuery} from './src/mcp-schemas.js';
 import {createOrderSupport,getOrderSupport,SupportError} from './src/support.js';
+import {PAYMENT_METHODS} from './src/payment.js';
 import {applySecurityHeaders,cookieToken,originPermitted,rateKey,requestIp,requestToken,
   secureDeployment,sessionCookie,withinJsonLimits} from './src/security.js';
 
@@ -33,7 +34,10 @@ const parseWrite=express.json({limit:'48kb',strict:true,inflate:false});
 app.use((req,res,next)=>{
   const path=req.path.toLowerCase().replace(/\/$/,'');
   if(!writes.has(req.method)||!(path.startsWith('/api/')||path==='/api'||path==='/mcp'))return next();
-  if(path==='/api/auth/logout'&&!req.get('transfer-encoding')&&!(Number(req.get('content-length'))>0))return next();
+  const optionalBody = path==='/api/auth/logout' ||
+    (req.method==='DELETE'&&/^\/api\/cart\/items\/[^/]+$/.test(path)) ||
+    (req.method==='POST'&&/^\/api\/orders\/[^/]+\/cancel$/.test(path));
+  if(optionalBody&&!req.get('transfer-encoding')&&!(Number(req.get('content-length'))>0))return next();
   if(!req.is('application/json'))return jsonError(res,415,'Send an application/json request body.');
   return parseWrite(req,res,error=>{
     if(error)return next(error);
@@ -96,7 +100,7 @@ get_menu:'See eligible dishes for a restaurant by restaurant_id.',
 add_to_cart:'Add dish_id and quantity. Server checks diet, allergies, and total.',
 update_cart:'Set quantity (0 removes) or replace a dish in the cart.',
 view_cart:'Inspect the current cart and payable total.',
-preview_order:'Get an expiring checkout confirmation for the current cart. Does not place the order.',
+preview_order:'Get an expiring checkout confirmation for the cart. Optional payment_method labels the simulated receipt only; never accept payment details. Does not place the order.',
 place_order:'Place only after user approval using confirmation_id; another approval is required above ₹2,000.',
 track_order:'Read the simulated order status using order_id.',
 list_orders:'Read this authenticated user’s order history, newest first.',
@@ -129,6 +133,66 @@ app.post('/mcp',limit('mcp-ip',600),async(req,res)=>{
 });
 app.all('/mcp',async(req,res)=>{if(!await user(req,res,true))return;res.set('Allow','POST').status(405).end();});
 app.get('/api/cart',async(req,res)=>{const x=await user(req,res);if(x)res.json({cart:await execute(x.id,'view_cart')});});
+const dishId=z.string().trim().regex(/^D\d{4}$/i);
+const orderId=z.string().trim().uuid();
+const quantity=z.number().int().min(0).max(50);
+const itemAdd=z.object({dish_id:dishId,quantity:quantity.min(1)}).strict();
+const itemUpdate=z.object({quantity}).strict();
+const checkoutPreview=z.object({payment_method:z.enum(PAYMENT_METHODS).optional()}).strict();
+const checkoutPlace=z.object({confirmation_id:z.string().regex(/^[A-Za-z0-9_-]{32}$/)}).strict();
+const emptyBody=z.object({}).strict();
+async function manualCommerce(req,res,next){
+  const x=await user(req,res);if(!x)return;
+  if(!await permitRate(res,'manual-user',x.id,90))return;
+  res.locals.commerceUserId=x.id;next();
+}
+async function manualCartAction(userId,tool,args){
+  // Serialize the temporary per-account shopping instructions with Genie
+  // turns. The domain transaction retains independent profile and cart guards.
+  return await withChat(userId,async state=>{
+    if(tool!=='update_cart'&&state.unverifiedAllergy){
+      throw new CommerceError('ALLERGEN_UNVERIFIED',UNVERIFIED_MANUAL_ALLERGY);
+    }
+    const declared=state.constraints??{};
+    const safety={
+      budget:declared.max_price,max_eta:declared.max_eta,diet:declared.diet,
+      exclude_allergens:declared.extra_allergens,
+    };
+    const result=tool==='update_cart'
+      ? await execute(userId,tool,args,{manualSafety:{constraints:safety,unverifiedAllergy:state.unverifiedAllergy}})
+      : await execute(userId,tool,{...args,...safety});
+    delete state.pending;
+    delete state.options;
+    if(tool==='place_order'&&result.order){
+      state.lastOrder=result.order.id;
+      delete state.constraints;
+      delete state.paymentMethod;
+    }
+    return result;
+  });
+}
+app.post('/api/cart/items',manualCommerce,async(req,res)=>{
+  const args=itemAdd.parse(req.body);
+  res.json({cart:await manualCartAction(res.locals.commerceUserId,'add_to_cart',args)});
+});
+app.patch('/api/cart/items/:id',manualCommerce,async(req,res)=>{
+  const args=itemUpdate.parse(req.body);
+  res.json({cart:await manualCartAction(res.locals.commerceUserId,'update_cart',{dish_id:dishId.parse(req.params.id),...args})});
+});
+app.delete('/api/cart/items/:id',manualCommerce,async(req,res)=>{
+  emptyBody.parse(req.body??{});
+  res.json({cart:await manualCartAction(res.locals.commerceUserId,'update_cart',{dish_id:dishId.parse(req.params.id),quantity:0})});
+});
+app.post('/api/cart/preview',manualCommerce,async(req,res)=>{
+  res.json(await manualCartAction(res.locals.commerceUserId,'preview_order',checkoutPreview.parse(req.body)));
+});
+app.post('/api/orders/place',manualCommerce,async(req,res)=>{
+  res.json(await manualCartAction(res.locals.commerceUserId,'place_order',checkoutPlace.parse(req.body)));
+});
+app.post('/api/orders/:id/cancel',manualCommerce,async(req,res)=>{
+  emptyBody.parse(req.body??{});
+  res.json(await execute(res.locals.commerceUserId,'cancel_order',{order_id:orderId.parse(req.params.id)}));
+});
 app.get('/api/restaurants',async(req,res)=>{const x=await user(req,res);if(!x)return;
  const args=parseRestaurantQuery(req.query);
  res.json(await execute(x.id,'search_restaurants',args));

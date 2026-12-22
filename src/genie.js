@@ -207,6 +207,25 @@ const mealNameScore = (name) => /\b(?:sprouts?|khichdi|salad|dal|grilled|idli|sa
   /\b(?:paneer|bowl|thali|tikka|upma|vegetable|veg|dosa)\b/i.test(name) ? 1 : 0;
 const helpText = 'I can find Twiggy dishes by cuisine, diet, budget including fees, and delivery time. I can also show your cart or track an order. Try “show vegetarian dishes under ₹300”.';
 const nutritionNote = 'Twiggy’s menu doesn’t list nutrition values, so I can’t verify which dishes are high-protein or low-calorie.';
+const paymentLabels = { upi:'UPI', card:'card', cash:'cash on delivery', demo:'demo payment' };
+const paymentGuide = 'Checkout is simulated. You can choose mock UPI, card, or cash on delivery. No money moves, and I don’t need a UPI ID, card number, PIN, CVV, or OTP. Say “checkout with UPI” to see a fresh preview, then approve it separately.';
+const orderPaymentLabel = (method) => Object.hasOwn(paymentLabels,method ?? '') ? paymentLabels[method] : undefined;
+const containsPaymentDetails = (s) => /\b(?:card number|upi id|security code)\b/i.test(s) || /\b(?:cvv|otp|(?:upi |card )?pin)\b\D{0,10}\d{3,8}\b/i.test(s) ||
+  /\b(?:card|credit|debit|upi|payment)\b/i.test(s) &&
+  (/(?<!\d)(?:\d[ -]?){12,19}(?!\d)/.test(s) || /\b[\w.+-]{2,}@[a-z][a-z0-9.-]{1,}\b/i.test(s));
+function paymentIntent(s) {
+  const how = /\b(?:how (?:can|do|should) (?:i|we) pay|how does (?:payment|checkout) work|(?:what|which) (?:mock )?payment (?:methods?|options?)|payment options?|k(?:ai|e)se pay kar|payment k(?:ai|e)se|k(?:ai|e)se payment|will i (?:be charged|pay)|is (?:the payment|checkout) real|can i (?:pay|use))\b/i.test(s);
+  const labels = Object.keys(paymentLabels).filter(key => ({
+    upi:/\b(?:upi|gpay|google pay|phonepe|paytm)\b/i, card:/\b(?:credit card|debit card|card)\b/i,
+    cash:/\b(?:cash(?: on delivery)?|cod)\b/i, demo:/\b(?:demo(?: payment)?|mock payment)\b/i,
+  }[key].test(s)));
+  const alone = /^(?:(?:mock )?(?:upi|(?:credit |debit )?card|cash(?: on delivery)?|cod|demo(?: payment)?|gpay|google pay|phonepe|paytm))[.!\s]*$/i.test(s);
+  const action = /\b(?:pay(?:ment)?(?:\s+(?:method|option))?\s+(?:by|via|with|using|through)|checkout\s+(?:by|via|with|using)|check out\s+(?:by|via|with|using)|(?:switch|change|set) (?:the |my )?payment(?: method)? to|(?:upi|card|cash)(?: se)? pay(?:ment)?(?: kar(?: do|na|na hai)?)?|(?:upi|card|cash) se kar(?:o| do|na)|pay\s+(?:upi|card|cash|cod)|(?:use|choose) (?:mock )?(?:upi|(?:credit |debit )?card|cash|cod))\b/i.test(s);
+  if (how || /\b(?:do not|don't|never|no|not)\s+(?:(?:want|need|plan) to )?(?:pay|charge|use (?:my |a )?(?:card|upi)|check ?out|(?:using )?(?:card|upi|cash))\b/i.test(s)) return {info:true};
+  if (!alone && !action) return {};
+  if (labels.length !== 1) return {info:true};
+  return {method:labels[0]};
+}
 function parse(s) {
   const medium = /\bmedium spicy\b/.test(s);
   const mild = /\b(?:not (?:too )?spicy|less spicy|mild|(?:kam|thoda kam) teekh[aoi]|(?:kam|thoda kam) tikh[aoi]|zyada (?:teekha|tikha|spicy) nahi|non spicy)\b/.test(s);
@@ -449,6 +468,7 @@ export async function chat({ token, profile = {}, message, baseUrl, mcpTransport
     if (!cart.items?.length) return out('refuse', 'Your cart is empty. Tell me what you’d like to order first.');
     const restrictions = state.constraints ?? {};
     const p = await tool('preview_order', compact({
+      payment_method: state.paymentMethod,
       budget: restrictions.max_price, max_eta: restrictions.max_eta,
       diet: restrictions.diet, exclude_allergens: restrictions.extra_allergens,
     }));
@@ -460,7 +480,9 @@ export async function chat({ token, profile = {}, message, baseUrl, mcpTransport
     const etaLabel = Number.isFinite(Number(eta)) && Number(eta) > 0
       ? ` Estimated delivery: ${eta} min${cart.eta_basis === 'city_center_estimate' ? ' using the city centre' : ''}.`
       : '';
-    return out('preview', `${intro}Cart preview: ${cartText(cart)}${etaLabel}${Number(total) > 2000 ? ' This is above ₹2,000, so I’ll ask for a second confirmation.' : ''} Reply “yes”${hinglish ? ' or “haan”' : ''} to continue.`, { preview: pendingLabel(p) });
+    const method = orderPaymentLabel(p.payment_method);
+    const paymentLabel = method ? ` Payment: ${method} (simulated, no charge).` : '';
+    return out('preview', `${intro}Cart preview: ${cartText(cart)}${etaLabel}${paymentLabel}${Number(total) > 2000 ? ' This is above ₹2,000, so I’ll ask for a second confirmation.' : ''} Reply “yes”${hinglish ? ' or “haan”' : ''} to continue.`, { preview: pendingLabel(p) });
   };
   const optionFilters = (plan, opts = {}, replaceItem) => compact({
     query: plan.query, cuisine: plan.cuisine, restaurant_id: plan.restaurant_id, restaurant_name: plan.restaurant,
@@ -527,14 +549,17 @@ export async function chat({ token, profile = {}, message, baseUrl, mcpTransport
         const id = result.confirmation_id ?? result.confirmationId;
         if (!id) throw new Error('No second checkout confirmation was returned.');
         state.pending = { id, phase: 2, expires: result.expires_at ?? result.expiresAt };
-        return out('reconfirm', `This order totals ${rupees(result.total ?? cart.total)}, above ₹2,000. Reply “yes” again to place it.`, { preview: pendingLabel(result) });
+        const method = orderPaymentLabel(result.payment_method);
+        return out('reconfirm', `This order totals ${rupees(result.total ?? cart.total)}, above ₹2,000.${method ? ` Payment: ${method} (simulated, no charge).` : ''} Reply “yes” again to place it.`, { preview: pendingLabel(result) });
       }
       const order = result.order ?? (/^(?:PLACED|ACCEPTED)$/.test(result.status ?? '') && result.id ? result : undefined);
       if (!order) throw new Error('The order service did not return an order receipt.');
       state.lastOrder = order.id ?? order.order_id;
       delete state.constraints;
       delete state.options;
-      return out('placed', `Order ${state.lastOrder} placed for ${rupees(order.total ?? order.total_price)}. This is a simulated order; there’s no real payment or delivery.`, { order });
+      delete state.paymentMethod;
+      const method = orderPaymentLabel(order.payment_method);
+      return out('placed', `Order ${state.lastOrder} placed for ${rupees(order.total ?? order.total_price)}.${method ? ` Payment method: ${method} (simulated).` : ''} There’s no real payment or delivery.`, { order });
     }
     if (no.test(s)) {
       delete state.pending;
@@ -545,6 +570,11 @@ export async function chat({ token, profile = {}, message, baseUrl, mcpTransport
       return ask('Nothing has been placed. To confirm this exact preview, reply “yes” or “haan”.');
     }
     delete state.pending;
+    if (containsPaymentDetails(s)) {
+      delete state.options;
+      return ask('Keep payment details private. I don’t need any payment IDs, numbers or codes for this simulation. Say “checkout with UPI”, “checkout with card”, or “cash on delivery”.');
+    }
+    const payment = paymentIntent(s);
     const nutrition = nutritionWords.test(s);
     const local = parse(s);
     if (nutrition) local.intent = 'nutrition';
@@ -580,6 +610,22 @@ export async function chat({ token, profile = {}, message, baseUrl, mcpTransport
       scopedPlan(local,local,profile,state);
       delete state.options;
       return ask(`${nutrition ? nutritionNote+' ' : ''}Twiggy’s catalogue can’t verify that diet or sourcing requirement. I won’t suggest an unverified substitute.`);
+    }
+    if (payment.info) {
+      scopedPlan(local,local,profile,state);
+      delete state.options;
+      return ask(paymentGuide);
+    }
+    if (payment.method) {
+      state.paymentMethod = payment.method;
+      const checkoutFirst = /^(?:(?:please|can you|could you)\s+)*(?:check ?out|pay|use|choose|switch|change|set|payment)\b/i.test(s);
+      if (['unknown','clarify','help','cuisines'].includes(local.intent) ||
+          (checkoutFirst && local.intent==='order' && !/\b(?:also|and)\s+add\b/i.test(s))) local.intent = 'preview';
+      if (local.intent === 'preview' && !cart.items?.length) {
+        scopedPlan(local,local,profile,state);
+        delete state.options;
+        return ask(`I’ll use mock ${orderPaymentLabel(payment.method)} for the next preview. Your cart is empty. What would you like to add?`);
+      }
     }
     let plan = { ...local };
     const option = s.match(/^(?:(?:(?:option|choice|pick|choose|number|no\.?)\s*)?([1-3])|(?:the )?(first|second|third|pehl[ae]|pahl[ae]|du?osr[ae]|dusra|doosra|teesr[ae]|tisr[ae])(?: (?:one|wala|waala|option))?)(?: (?:laga do|add karo|add kar do|le lo|pakka))?[!. ]*$/);
@@ -706,11 +752,18 @@ export async function chat({ token, profile = {}, message, baseUrl, mcpTransport
     const items = cart.items ?? [];
     if (['quantity', 'remove', 'swap'].includes(plan.intent)) {
       const target = plan.intent === 'swap' ? local.replacement : undefined;
+      const explicitRemoveName = plan.intent === 'remove'
+        ? s.match(/\b(?:remove|drop|delete|take off)\s+(?:(?:the|my)\s+)?(.+?)(?=\s+(?:from (?:my|the) cart|please)\b|[.!? ]*$)/i)?.[1]
+        : undefined;
+      const genericTarget = !explicitRemoveName || /^(?:(?:this|that) )?(?:it|item|dish|one)$/i.test(explicitRemoveName);
+      const namedTarget = plan.intent === 'swap' ? target?.target :
+        filters.query ?? (!genericTarget ? explicitRemoveName : undefined);
       const itemMatches = items.filter((item) => {
+        if (filters.dish_id) return (item.dish_id ?? item.id) === filters.dish_id;
         const name = (item.name ?? item.dish_name ?? '').toLowerCase();
-        return (target?.target && name.includes(target.target)) || (plan.intent !== 'swap' && filters.query && name.includes(filters.query));
+        return !!namedTarget && name.includes(namedTarget);
       });
-      const targetWasNamed = plan.intent === 'swap' ? !!target?.target : !!filters.query;
+      const targetWasNamed = !!(namedTarget || filters.dish_id);
       const item = itemMatches.length === 1 ? itemMatches[0] : items.length === 1 && !targetWasNamed ? items[0] : null;
       if (!item) return ask(items.length ? 'Which cart item should I change?' : 'Which dish should I add first? There’s nothing in your cart yet.');
       const id = item.dish_id ?? item.id;
@@ -720,6 +773,7 @@ export async function chat({ token, profile = {}, message, baseUrl, mcpTransport
         await tool('update_cart', { dish_id: id, quantity: changedQty, ...financialArgs });
         if (cart.items?.length) return await preview();
         delete state.constraints;
+        delete state.paymentMethod;
         return out('cart', 'I removed that item. Your cart is empty.');
       }
       const swapQuery = target?.replacement ? dishQuery(target.replacement) : undefined;

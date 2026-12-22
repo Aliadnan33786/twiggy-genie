@@ -1,0 +1,56 @@
+{
+  "passed": 7,
+  "failed": 0,
+  "cases": [
+    {
+      "name": "Browse restaurants and actual menu; selected row is exact quote",
+      "pass": true,
+      "evidence": 300,
+      "ms": 404
+    },
+    {
+      "name": "Cookie ownership, cross-site origin block, direct cart add/edit/remove with rollback",
+      "pass": true,
+      "evidence": "403 cross-site; rollback and other-user cart isolation verified.",
+      "ms": 464
+    },
+    {
+      "name": "Manual cart rejects peanut, meat and cross-restaurant add; no state mutation",
+      "pass": true,
+      "evidence": {
+        "allergen": "D0176",
+        "nonveg": "D0329",
+        "otherRestaurant": "D0182"
+      },
+      "ms": 303
+    },
+    {
+      "name": "Explicit preview, immutable method, foreign/stale/replay, UPI/Card/Cash receipts",
+      "pass": true,
+      "evidence": [
+        "upi",
+        "card",
+        "cash"
+      ],
+      "ms": 1719
+    },
+    {
+      "name": "One low-value parallel placement; high value requires second same-method confirmation",
+      "pass": true,
+      "evidence": 2211,
+      "ms": 285
+    },
+    {
+      "name": "Unused checkout expires; early cancel works, late cancel is refused",
+      "pass": true,
+      "evidence": "CANCELLED only in early stage; no synthetic payment processing.",
+      "ms": 4317
+    },
+    {
+      "name": "Manual basket + conversational mock checkout shares cart; chat approval distinct",
+      "pass": true,
+      "evidence": "Manual UPI quote stale after new chat Card quote; card receipt requires explicit yes.",
+      "ms": 634
+    }
+  ]
+}

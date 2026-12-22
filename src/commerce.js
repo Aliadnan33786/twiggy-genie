@@ -2,6 +2,7 @@ import restaurantData from '../data/restaurants.json' with {type:'json'};
 import dishData from '../data/dishes.json' with {type:'json'};
 import { randomBytes, randomUUID } from 'node:crypto';
 import { normalizeDiet, normalizeAllergens, normalizeCity, cityCoordinates, readState, transact, tokenHash } from './store.js';
+import { PAYMENT_METHODS } from './payment.js';
 
 const restaurantsById = new Map(restaurantData.map(r => [r.id, r]));
 const dishesById = new Map(dishData.map(d => [d.id, d]));
@@ -17,6 +18,7 @@ const HIGH_VALUE = 2000;
 export class CommerceError extends Error {
   constructor(code, message) { super(message); this.name = 'CommerceError'; this.code = code; }
 }
+export const UNVERIFIED_MANUAL_ALLERGY='An allergy you mentioned in Genie isn’t verified by the catalogue. You can remove or reduce items; to continue shopping, restate your complete allergy list in Genie.';
 function fail(code, message) { throw new CommerceError(code, message); }
 const clean = x => String(x ?? '').toLowerCase().replace(/[^\p{L}0-9]+/gu, ' ').trim();
 const idKey = x => String(x ?? '').trim().toUpperCase();
@@ -304,7 +306,7 @@ function enforceCart(state, policy) {
   return cart;
 }
 function invalidate(state) { state.cartVersion++; state.checkout = null; }
-function updateCart(state, args, additive) {
+function updateCart(state, args, additive, manualSafety) {
   let id = getId(args,'dish');
   const removal = idKey(read(args,'remove_dish_id'));
   const explicitReplacement = idKey(read(args,'replace_with','replaceWith','replacement_dish_id'));
@@ -326,10 +328,14 @@ function updateCart(state, args, additive) {
   if (!id) fail('INVALID_INPUT','Provide a dish_id.');
   if (replace && chosenQuantity === 0) fail('INVALID_INPUT','Choose removal or replacement, not both.');
   const index = state.items.findIndex(item => item.dish_id === id);
-  const policy = policyOf(state,args,{mutation:true});
   if (!additive && index < 0) fail('CART_ITEM_NOT_FOUND','That item is not in your cart.');
   const quantity = removal ? 0 : getQuantity(chosenQuantity,
     additive ? 1 : state.items[index].quantity, additive ? 1 : 0);
+  // An unchanged/reduced line can't introduce additional items. Determine
+  // this under the cart transaction, not from a racy pre-read in the UI.
+  const recovery = !additive && !replace && quantity<=state.items[index].quantity;
+  if (manualSafety?.unverifiedAllergy && !recovery) fail('ALLERGEN_UNVERIFIED',UNVERIFIED_MANUAL_ALLERGY);
+  const policy = policyOf(state,manualSafety&&!recovery ? {...args,...manualSafety.constraints} : args,{mutation:true});
   const target = additive || !replace ? id : replace;
   if (quantity > 0) {
     const dish = dishesById.get(target), restaurant = restaurantsById.get(dish?.restaurant_id);
@@ -354,19 +360,26 @@ function updateCart(state, args, additive) {
   invalidate(state);
   return enforceCart(state,state.items.length ? policy : policyOf(state));
 }
-function prepareConfirmation(state, cart, stage = 1) {
+function paymentMethod(value = 'demo') {
+  if (!PAYMENT_METHODS.includes(value)) fail('INVALID_PAYMENT_METHOD','Choose a supported demo payment method.');
+  return value;
+}
+function prepareConfirmation(state, cart, method, stage = 1) {
   const id = randomBytes(24).toString('base64url');
   const expires = Date.now() + CONFIRM_MS;
-  state.checkout = { hash:tokenHash(id), owner_version:state.cartVersion, quote_key:quoteKey(cart), expires, stage };
+  state.checkout = { hash:tokenHash(id), owner_version:state.cartVersion, quote_key:quoteKey(cart), expires, stage,
+    payment_method:method };
   const { subtotal, delivery_fee, platform_fee, total, price_basis } = cart;
   return { confirmation_id:id, cart, subtotal, delivery_fee, platform_fee, total, price_basis, expires_at:new Date(expires).toISOString(),
+    payment_method:method, simulated_payment:true,
     ...(stage === 2 ? { reconfirm_required:true } : { high_value:cart.total > HIGH_VALUE }) };
 }
 function previewOrder(state,args) {
   if (!state.items.length) fail('EMPTY_CART','Add an item before checking out.');
   const policy = policyOf(state,args);
+  const method = paymentMethod(args.payment_method);
   state.restrictions = policy;
-  return prepareConfirmation(state,enforceCart(state,policy));
+  return prepareConfirmation(state,enforceCart(state,policy),method);
 }
 function placeOrder(state,args) {
   const confirmation = read(args,'confirmation_id','confirmationId');
@@ -379,12 +392,23 @@ function placeOrder(state,args) {
     fail('CONFIRMATION_EXPIRED','That confirmation expired. Preview your current cart and confirm again.');
   }
   if (!state.items.length) fail('EMPTY_CART','The cart is empty.');
-  const cart = enforceCart(state,policyOf(state));
+  // Manual UI passes any newly declared Genie limits inside the account's
+  // chat lock. Revalidate them in this same atomic placement transaction,
+  // even when the displayed cart and confirmation price haven't changed.
+  const policy = policyOf(state,args);
+  const cart = enforceCart(state,policy);
   if (checkout.quote_key !== quoteKey(cart)) fail('INVALID_CONFIRMATION','The price breakdown changed. Preview your current cart again.');
-  if (cart.total > HIGH_VALUE && checkout.stage !== 2) return prepareConfirmation(state,cart,2);
+  // Placement must use the exact previewed method; the caller cannot replace
+  // it, and a second confirmation preserves it. Older drafts default to demo.
+  const method = paymentMethod(checkout.payment_method);
+  if (cart.total > HIGH_VALUE && checkout.stage !== 2) {
+    state.restrictions = policy;
+    return prepareConfirmation(state,cart,method,2);
+  }
   const { subtotal, delivery_fee, platform_fee, total, price_basis } = cart;
   const order = { id:randomUUID(), items:cart.items, subtotal, delivery_fee, platform_fee, total, price_basis, currency:cart.currency,
-    restaurant_id:cart.restaurant_id, restaurant_name:cart.restaurant_name, eta_minutes:cart.eta_minutes, created_at:new Date().toISOString() };
+    restaurant_id:cart.restaurant_id, restaurant_name:cart.restaurant_name, eta_minutes:cart.eta_minutes, created_at:new Date().toISOString(),
+    payment_method:method };
   state.orders.push(order);
   state.items = [];
   state.restrictions = {};
@@ -401,7 +425,8 @@ function publicOrder(order, now = Date.now()) {
   // Existing orders retain the historic total rather than being repriced.
   const legacy = order.subtotal === undefined ?
     { subtotal:order.total, delivery_fee:0, platform_fee:0, price_basis:'legacy_simulation' } : {};
-  return { ...legacy, ...order, order_id:order.id, status };
+  return { ...legacy, ...order, order_id:order.id, status,
+    payment_method:paymentMethod(order.payment_method), simulated_payment:true };
 }
 function orderAction(state,args,cancel) {
   const value = String(read(args,'order_id','orderId','id') ?? '').toLowerCase();
@@ -454,7 +479,7 @@ function repeatOrder(state,args) {
   return { cart:{...cart,budget:policy.budget,cart_version:state.cartVersion} };
 }
 const readTools = new Set(['search_restaurants','get_menu','view_cart','track_order','list_orders']);
-export async function execute(userId, toolName, args = {}) {
+export async function execute(userId, toolName, args = {}, internal = {}) {
   if (!args || typeof args !== 'object' || Array.isArray(args)) fail('INVALID_INPUT','Tool arguments must be an object.');
   const tool = { set_cart_quantity:'update_cart', get_cart:'view_cart', menu:'get_menu', search:'search_restaurants' }[toolName] ?? toolName;
   // Reads need a committed snapshot, not a transaction/lock. Mutations still
@@ -465,7 +490,7 @@ export async function execute(userId, toolName, args = {}) {
       case 'get_menu': return menu(state,args);
       case 'view_cart': return cartSnapshot(state);
       case 'add_to_cart': return updateCart(state,args,true);
-      case 'update_cart': return updateCart(state,args,false);
+      case 'update_cart': return updateCart(state,args,false,internal.manualSafety);
       case 'preview_order': return previewOrder(state,args);
       case 'place_order': return placeOrder(state,args);
       case 'track_order': return orderAction(state,args,false);

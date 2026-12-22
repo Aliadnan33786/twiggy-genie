@@ -275,3 +275,50 @@ database round-trip improvements, regional placement, SSE completion/timeout
 hardening and the nutrition-question regression. Genie responds with real
 menu options or a useful clarification, rather than inventing unavailable
 nutrition information or silently modifying an unrelated cart.
+
+## Manual food-app ordering and demo payment
+
+Use **Browse menus** to search dishes or restaurants, sort by lowest all-in
+total / fastest estimate, open a restaurant menu, and add dishes directly.
+The cart supports quantity increase/decrease and removal. It retains one
+restaurant per order and validates price, eligibility, diet/allergens, and
+the applicable budget on the server. Genie remains available alongside the
+manual flow.
+
+In the cart choose **UPI**, **Card**, or **Cash on delivery** (all simulated),
+review the fee-inclusive total, then explicitly confirm the demo order.
+No UPI address, QR transaction, card number, PIN or payment processor is used.
+The method is pinned to the confirmation and retained on the simulated
+receipt; a separate second confirmation is required above ₹2,000.
+Eligible early orders can be cancelled and delivered orders can open support.
+
+Authenticated browser commerce routes share the same domain logic as MCP:
+`POST /api/cart/items`, `PATCH /api/cart/items/:id`,
+`DELETE /api/cart/items/:id`, `POST /api/cart/preview`,
+`POST /api/orders/place` and `POST /api/orders/:id/cancel`.
+The original MCP tools remain compatible; old clients that omit a payment
+method receive a default demo label. Browser and Genie preview IDs are
+single-use and tied to the latest cart.
+
+Reproduce the local contract tests:
+```sh
+node scripts/manual-checkout-smoke.mjs
+node scripts/payment-chat-smoke.mjs
+```
+
+The mixed-mode regression confirms that active Genie
+diet/allergen/ETA/budget instructions and checkout safeguards cannot be
+bypassed simply by switching to direct manual cart controls. Unverified
+allergies block additions and checkout while removals/reductions remain
+available. New constraints are revalidated at direct placement.
+```sh
+node scripts/mixed-mode-smoke.mjs
+```
+Independent automated direct-API tests passed 7/7, and real local Chromium
+verified direct menu, quantity edits/removal, simulated payment receipt,
+high-value reapproval, cancellation, old Genie approval invalidation,
+and the existing chat/order/support flows. The 40 supplied intents still
+recorded 33 verified passes, seven manual-review cases and no observed
+constraint violations. See [manual API regression](reports/manual-api-regression.json),
+[latest sample-intent report](reports/local-eval-manual.json)
+and [simple judge walkthrough](DEMO_GUIDE.md).

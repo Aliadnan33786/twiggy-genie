@@ -1,10 +1,13 @@
 import { z } from 'zod';
+import { PAYMENT_METHODS } from './payment.js';
 
 // Public domain shapes, kept separate from raw catalogue and persistence state.
 // The stable result envelope remains compatible with existing MCP clients.
 const money = z.number().nonnegative();
 const minutes = z.number().nonnegative();
 const id = z.string();
+const method = z.enum(PAYMENT_METHODS);
+const mockPayment = {payment_method:method,simulated_payment:z.literal(true)};
 const quote = z.object({
   subtotal: money, delivery_fee: money, platform_fee: money, total: money,
   price_basis: z.enum(['simulated','legacy_simulation']),
@@ -42,10 +45,12 @@ const order = quote.extend({
   restaurant_id:id, restaurant_name:z.string(), eta_minutes:minutes,
   created_at:z.string(), cancelled_at:z.string().optional(),
   status:z.enum(['PLACED','ACCEPTED','PREPARING','OUT_FOR_DELIVERY','DELIVERED','CANCELLED']),
+  ...mockPayment,
 });
 const preview = quote.extend({
   confirmation_id:z.string(), cart, expires_at:z.string(),
   high_value:z.boolean().optional(), reconfirm_required:z.literal(true).optional(),
+  ...mockPayment,
 });
 const placed = z.object({order, cart});
 const orderResult = z.object({order});
@@ -116,7 +121,7 @@ const inputShapes = {
     ...names(z.number().int().min(0).max(50),'quantity,qty'),
     ...names(inputId,'replace_with,replaceWith,replacement_dish_id,replace_dish_id,replaceDishId,remove_dish_id')},
   view_cart:{},
-  preview_order:restrictions,
+  preview_order:{...restrictions,payment_method:method.optional()},
   place_order:names(inputId,'confirmation_id,confirmationId'),
   track_order:orderInput,
   list_orders:{limit:z.number().int().min(1).max(30).optional()},
