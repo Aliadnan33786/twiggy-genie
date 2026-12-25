@@ -254,6 +254,13 @@ async function openDatabase() {
   }
   return {
     partners:sqlitePartners({get,run,serialized,transaction}),
+    async closeForTests() {
+      // Test callers must first stop HTTP admission and await their work.
+      // Drain any final chat writes before releasing the SQLite/WAL handles.
+      await Promise.allSettled(chatPending.values());
+      await pending;
+      db.close();
+    },
     create(id, email, passwordHash, state, token, expires) {
       return serialized(() => transaction(() => {
         run('INSERT INTO twiggy_users(id,email,password_hash,state) VALUES (?,?,?,?)', id, email, passwordHash, JSON.stringify(state));
@@ -319,6 +326,20 @@ async function openDatabase() {
       }));
     }
   };
+}
+
+// A Windows process cannot remove a fixture directory while SQLite still
+// owns its file handles. This internal helper is deliberately test-only;
+// it must never close a live application or hosted database connection.
+export async function closeTestDatabase() {
+  if (process.env.NODE_ENV !== 'test' || process.env.DATABASE_URL || process.env.VERCEL) {
+    throw new Error('Only a local test SQLite database can be closed here.');
+  }
+  if (!databasePromise) return;
+  const active = await databasePromise;
+  if (typeof active.closeForTests !== 'function') throw new Error('Expected a test SQLite connection.');
+  await active.closeForTests();
+  databasePromise = undefined;
 }
 
 export async function createUser(profile, credentials) {

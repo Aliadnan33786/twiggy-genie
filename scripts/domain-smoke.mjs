@@ -8,7 +8,7 @@ delete process.env.VERCEL;
 process.env.NODE_ENV = 'test';
 process.env.TWIGGY_DB_PATH = join(dir, 'test.sqlite');
 const { execute } = await import('../src/commerce.js');
-const { createUser } = await import('../src/store.js');
+const { createUser, closeTestDatabase } = await import('../src/store.js');
 const read = async name => JSON.parse(await readFile(new URL(`../data/${name}.json`, import.meta.url), 'utf8'));
 const [dishes, restaurants] = await Promise.all(['dishes','restaurants'].map(read));
 const opened = new Set(restaurants.filter(r => r.city === 'Bengaluru' && r.is_open).map(r => r.id));
@@ -53,4 +53,4 @@ try {
   assert.equal(first.order,undefined);
   assert.ok((await place(a,first.confirmation_id)).order.id);
   console.log('Domain smoke passed: diet/allergens/closure, budget rollback, descriptions omitted, account isolation, stale and concurrent replay, cancel, two-stage high value.');
-} finally { await rm(dir,{recursive:true,force:true}); }
+} finally { await closeTestDatabase(); await rm(dir,{recursive:true,force:true}); }

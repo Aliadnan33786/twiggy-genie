@@ -13,7 +13,7 @@ const folder=await mkdtemp(join(tmpdir(),'twiggy-partner-smoke-'));
 const path=join(folder,'fixture.sqlite');
 process.env.TWIGGY_DB_PATH=path;
 const {default:app}=await import('../server.js');
-const {takeRateBucket}=await import('../src/store.js');
+const {takeRateBucket,closeTestDatabase}=await import('../src/store.js');
 const server=app.listen(0,'127.0.0.1');
 await once(server,'listening');
 const base='http://127.0.0.1:'+server.address().port;
@@ -136,5 +136,6 @@ try {
 } finally {
   server.closeAllConnections();
   await new Promise(resolve=>{server.close(resolve);});
+  await closeTestDatabase();
   await rm(folder,{recursive:true,force:true});
 }

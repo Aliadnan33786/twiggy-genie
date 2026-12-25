@@ -28,13 +28,13 @@ and 40 published sample requests. No payments or real deliveries.
   catalogue projections, and single-use confirmation IDs (five-minute maximum) tied
   to the current cart. A high-value checkout above ₹2,000 requires another
   affirmative confirmation.
-- **Evidence:** [Dec 25 full local rerun](reports/dec25-local-eval.json)
-  of all 40 published intents: 34 verified, 6 manual reviews, zero observed
-  constraint violations, automated failures or errors. This deterministic run
-  is separate from the earlier hosted Gemini evaluation (31/40, two targeted
-  retests, 33/40 combined). These are our tests, not the organizer's private
-  judging results. The standard `npm test` command also passes 36/36 Node
-  test-runner entries (including all 18 judge-style checks).
+- **Evidence:** [Dec 25 full hosted Gemini-enabled evaluation](reports/dec25-hosted-eval.json)
+  independently verified 34/40 intents (85%), six manual reviews, zero
+  observed constraint violations, automated failures or errors. The fresh
+  [full deterministic local rerun](reports/dec25-local-eval.json) also verified
+  34/40. The standard `npm test` command passes 36/36 Node test-runner entries
+  including all 18 judge-style checks. These are our tests, not the organizer's
+  private judging results.
 
 **Reproduce:** [local setup](#local-setup) · [MCP clients and test token](#mcp-inspector-and-evaluator)
 · [judge walkthrough](DEMO_GUIDE.md) · [architecture](ARCHITECTURE.md) ·
@@ -632,3 +632,34 @@ verified billing; Gemini 3.5 Flash-Lite standard paid-tier rates on 25 Dec:
 $0.30 per million input and $2.50 per million output tokens, from
 [Google's official pricing](https://aistudio.google.com/docs/pricing#gemini-3.5-flash-lite).
 Fallback or missing usage may omit charges; actual billing is not verified.
+
+
+### Fresh hosted evaluation (deployment 872d502)
+
+After the audit fixes were deployed, a single complete 40-intent run against
+the public Vercel app ([report](reports/dec25-hosted-eval.json)) produced
+**34 verified, six manual reviews, zero failures, zero errors and zero observed
+constraint violations**. It did not combine old and new runs.
+
+- Mean tool calls: 2.875, mean chat (including affirmative checkout where
+  applicable): 1,957 ms; mean end to end including test-token creation:
+  3,114 ms (both exclude intentional pause between cases).
+- 29 successful Gemini turns (4,438 observed input and 1,009 output tokens),
+  five provider-fallback cases, six fully deterministic cases. Estimated
+  observed model cost at published standard rates: $0.003854 total, mean
+  $0.000110 across 35 cases with a known estimate. This is not a billing
+  statement and excludes unknown costs from fallback calls.
+- All six remaining manual-review cases match the local run; their rationale
+  is listed above rather than inflating the automatic pass count.
+- Separately verified live: original headline checkout, explicit budget/ETA
+  change, doubling and resetting quantity, injection refusal, affirmative
+  simulated checkout, cancellation, and a retry after an initial no-match
+  with high spice still enforced. Official MCP SDK discovery listed all 11 tools
+  behind the authenticated remote endpoint.
+
+During the Windows publication check, the 15 focused regression cases and
+18 judge cases passed; three file-backed smoke scripts failed only at
+SQLite fixture deletion because Windows does not unlink open database files.
+Test teardown now drains work and closes the local SQLite handles before
+deletion; the close helper is restricted to local test mode. The corrected
+Linux full suite passes 36/36 (19.88 seconds).

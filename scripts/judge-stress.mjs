@@ -39,6 +39,8 @@ try {
     server.closeAllConnections();
     await new Promise(r=>{server.close(r)});
   }
+  const { closeTestDatabase } = await import('../src/store.js');
+  await closeTestDatabase();
   await rm(temp,{recursive:true,force:true});
 }
 const summary={mode:'local SQLite; simulated orders; deterministic Genie; official SDK HTTP MCP',attempted:report.length,passed:report.filter(x=>x.pass).length,failed:report.filter(x=>!x.pass).length};
