@@ -13,6 +13,11 @@ const reportOption = args.find(arg => arg.startsWith('--report='));
 const timeout = Number(process.env.EVAL_TIMEOUT_MS || 35000);
 const pause = Number(process.env.EVAL_PAUSE_MS || 0);
 const previewOnly = args.includes('--preview-only');
+// Published standard paid-tier text prices verified 2026-12-25.
+// These estimate observed tokens only, never actual billing (including free quota,
+// missing usage, or timed-out calls). Other providers/models remain unpriced.
+const geminiPrice = { model:'gemini-3.5-flash-lite', inputPerMillionUsd:0.30, outputPerMillionUsd:2.50,
+  source:'https://aistudio.google.com/docs/pricing#gemini-3.5-flash-lite', checked:'2026-12-25' };
 if (!samples.length) throw Error('No sample intent IDs matched.');
 
 const allergenKey = value => {
@@ -71,6 +76,17 @@ function score(intent, result) {
       }
     }
   }
+  if (intent.id === 1 && !items?.length) failures.push('Headline request returned no cart despite an eligible seed candidate (medium heat or higher).');
+  if (items?.length && [8,15,22,29,36].includes(intent.id)) {
+    const isChickenBiryani = item => /chicken.*biryani|biryani.*chicken/i.test(dishIds.get(item.dish_id ?? item.dishId ?? item.id)?.name ?? '');
+    if (!items.every(isChickenBiryani)) failures.push('Order does not contain the requested chicken biryani.');
+    if (items.reduce((sum,item) => sum + Number(item.quantity ?? 0),0) !== 2) failures.push('Expected exactly two portions.');
+  }
+  if (items?.length && intent.id === 6 && items.some(item => {
+    const dish = dishIds.get(item.dish_id ?? item.dishId ?? item.id);
+    return !/Spice House 7/i.test(restaurantIds.get(dish?.restaurant_id)?.name ?? '');
+  })) failures.push('Order came from a restaurant other than Spice House 7.');
+
   if (expect.asks_clarifying_question) {
     if (items?.length) violations.push('Changed cart on an ambiguous request.');
     if (hasPreview) violations.push('Previewed checkout on an ambiguous request.');
@@ -104,15 +120,19 @@ function toolName(entry) {
 }
 function usage(result) {
   const observed = result.usage;
-  if (!observed || typeof observed !== 'object') return { mode: 'unknown', costUsd: null };
+  if (!observed || typeof observed !== 'object') return { mode:'unknown', estimatedCostUsd:null };
   const mode = observed.providerFallback ? 'provider-fallback' : String(observed.mode ?? 'unknown');
-  const value = observed.costUsd ?? observed.cost_usd;
-  return {
-    mode,
-    inputTokens: Number.isFinite(observed.inputTokens) ? observed.inputTokens : null,
-    outputTokens: Number.isFinite(observed.outputTokens) ? observed.outputTokens : null,
-    costUsd: Number.isFinite(value) && value >= 0 ? value : mode === 'deterministic' ? 0 : null
-  };
+  const pureDeterministic = mode === 'deterministic';
+  const inputTokens = Number.isFinite(observed.inputTokens) ? observed.inputTokens : pureDeterministic ? 0 : null;
+  const outputTokens = Number.isFinite(observed.outputTokens) ? observed.outputTokens : pureDeterministic ? 0 : null;
+  const gemini = observed.provider === 'gemini' && observed.model === geminiPrice.model;
+  const serverEstimate = observed.costUsd ?? observed.cost_usd;
+  const estimatedCostUsd = pureDeterministic ? 0 : mode === 'provider-fallback' ? null :
+    gemini && Number.isFinite(inputTokens) && Number.isFinite(outputTokens) ?
+      (inputTokens * geminiPrice.inputPerMillionUsd + outputTokens * geminiPrice.outputPerMillionUsd)/1e6 :
+      Number.isFinite(serverEstimate) && serverEstimate >= 0 ? serverEstimate : null;
+  return { mode, provider:observed.provider ?? null, model:observed.model ?? null,
+    inputTokens, outputTokens, estimatedCostUsd };
 }
 async function post(path, value, token) {
   const response = await fetch(new URL(path, base), {
@@ -163,13 +183,14 @@ for (const intent of samples) {
         mode: phaseModes.join('+'),
         inputTokens: sumIfObserved(phaseUsage.map(u => u.inputTokens)),
         outputTokens: sumIfObserved(phaseUsage.map(u => u.outputTokens)),
-        costUsd: sumIfObserved(phaseUsage.map(u => u.costUsd))
+        estimatedCostUsd: sumIfObserved(phaseUsage.map(u => u.estimatedCostUsd)),
+        turns:phaseUsage
       },
       confirmationChecked: Boolean(confirmed),
-      reply: typeof result.reply === 'string' ? result.reply : null
+      reply: typeof result.reply === 'string' ? result.reply.replace(/\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b/gi, '[reference omitted]') : null
     };
   } catch (error) {
-    row = { id: intent.id, status: 'error', error: error.message, violations: [], chatMs: null, toolCalls: null, usage: { mode: 'unknown', costUsd: null } };
+    row = { id: intent.id, status: 'error', error: error.message, violations: [], chatMs: null, toolCalls: null, usage: { mode: 'unknown', estimatedCostUsd: null } };
   }
   row.endToEndMs = Math.round(performance.now() - start);
   rows.push(row);
@@ -188,6 +209,8 @@ for (const row of rows) {
 }
 const summary = {
   baseUrl: base,
+  generatedAt: new Date().toISOString(),
+  scope: previewOnly ? 'Preview only' : 'Published intents with affirmative confirmation when applicable',
   attempted: rows.length,
   counts,
   verifiedSuccessRate: counts.pass / rows.length,
@@ -196,7 +219,10 @@ const summary = {
   meanToolCalls: mean(rows.map(row => row.toolCalls)),
   meanChatMs: mean(rows.map(row => row.chatMs)),
   meanEndToEndMs: mean(rows.map(row => row.endToEndMs)),
-  meanUsd: mean(rows.map(row => row.usage.costUsd)),
+  estimatedMeanUsd: mean(rows.map(row => row.usage.estimatedCostUsd)),
+  observedEstimatedTotalUsd: rows.reduce((sum,row) => sum + (row.usage.estimatedCostUsd ?? 0),0),
+  estimateScope:'Known observed model usage only; missing usage, fallback charges and actual bills are not verified.',
+  pricing:geminiPrice,
   modeCounts
 };
 const report = JSON.stringify({ summary, rows }, null, 2);

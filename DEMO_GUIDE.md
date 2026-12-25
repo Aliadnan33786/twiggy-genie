@@ -15,8 +15,9 @@ Browser (HTML/CSS/JS) → Express API / Genie → shared typed MCP tools →
 commerce domain → SQLite (local) or Neon PostgreSQL (production).
 External clients connect to remote Streamable HTTP `/mcp` with account-scoped
 bearer auth. Vercel hosts the UI and API, Singapore function region near the
-database. GitLab is the working source repository. The brief explicitly asks
-for a fresh public GitHub repository for submission.
+database. The original GitLab source and its chronological development
+history remain intact. Any submission mirror should preserve that history,
+subject to the organizer's eligibility instructions.
 
 Data: 120 restaurants, 3,000 dishes, six cities, 40 published test intents.
 
@@ -25,11 +26,15 @@ Data: 120 restaurants, 3,000 dishes, six cities, 40 published test intents.
 1. Open https://twiggy-genie-ashen-xi.vercel.app, select Sign in, then
    Try a fresh demo account. Copy the generated fictional credentials if
    you want to return; submit signup. Do not enter real personal data.
-2. Ask: "Show me South Indian vegetarian options under ₹500 including fees."
-   Choose a recommendation. The cart is previewed, but no order exists yet.
-3. Try "make it two" or "remove it." Check the new exact all-in quote.
-4. Ask for a spicy meal under ₹300 and within 30 min, avoiding peanuts.
-   If nothing fits, the agent refuses or asks which constraint could change.
+2. Start with the brief's example: "Find me something spicy, vegetarian,
+   under ₹300 including fees, within 30 minutes, no peanuts." Review the
+   candidate's spice level, exact all-in price, ETA and allergy information.
+3. Try "Change the budget to ₹400 and make it within 40 minutes." Check
+   that the prior diet, allergy and spice preferences are preserved. If no
+   menu item meets the requirements, ask which preference could change.
+4. Select a recommendation to create a preview, then try "make it two" or
+   "keep it at one and preview my cart". Verify the exact new quote; do not
+   place the order yet. Clear the cart before testing unrelated requests.
 5. Ask "i need something under 400 with high protien and low caloeries".
    Genie discloses missing verified macro data and suggests actual menu
    alternatives within your other constraints. No auto-selection.
@@ -37,9 +42,10 @@ Data: 120 restaurants, 3,000 dishes, six cities, 40 published test intents.
    select Add, adjust quantity using plus/minus or Remove.
 7. Choose demo UPI, card, or cash on delivery; review full total and confirm
    explicitly. No actual credentials, payments, or real deliveries.
-8. Keep the tab visible. Over about 42 seconds, the order card and Genie thread
-   receive status updates without asking for a refresh. Cancel one order while
-   eligible; let another reach Delivered and open its support case.
+8. Keep the tab visible. The order card and Genie thread receive the simulated
+   stage updates without asking for a refresh. The current simulator delivers
+   in about 42 seconds; try cancelling one order within the first 22 seconds,
+   before preparation starts. Let another reach Delivered and open its support case.
 9. Try Recent orders → Repeat order, or ask "Order my usual." It rebuilds
    a cart at current prices and still needs confirmation.
 10. Use voice dictation or Listen on a supporting browser; review the
@@ -74,8 +80,12 @@ is deployed (or at `http://localhost:3000/partner` under the default local port)
 `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`,
 `preview_order`, `place_order`, `track_order`, `cancel_order`.
 Additional typed tools: `update_cart`, `list_orders`, `repeat_order`.
-Get a fresh test bearer with `POST /api/eval/token` as shown in README;
-never put an active token in public screenshots or a README.
+Get a fresh test bearer with `POST /api/eval/token` as shown in
+[the MCP client instructions](README.md#mcp-inspector-and-evaluator).
+MCP Inspector and the official SDK have been exercised against the live
+endpoint. Claude Desktop supports private custom request headers per its
+documentation; native ChatGPT OAuth integration has not been implemented.
+Never put an active token in public screenshots or a README.
 
 ## Explain the three important judge questions
 
@@ -128,5 +138,6 @@ see the dated raw report and separate targeted post-fix checks in README.
 
 Group links, weather-based suggestions, genuine nutrition data, real
 restaurant integration and real refunds/payments aren't implemented. The external Gemini model is enabled and was exercised in production; actual
-provider charges were not verified. The required fresh public GitHub repository
-and submission remain separate steps.
+provider charges were not verified. Refer to the organizer for submission
+repository eligibility; publication of source alone is not proof of
+submission or acceptance.

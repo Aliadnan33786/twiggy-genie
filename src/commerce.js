@@ -440,7 +440,7 @@ function placeOrder(state,args) {
   const checkout = state.checkout;
   if (typeof confirmation !== 'string' || !/^[A-Za-z0-9_-]{32}$/.test(confirmation) || !checkout ||
       checkout.hash !== tokenHash(confirmation) || checkout.owner_version !== state.cartVersion) {
-    fail('INVALID_CONFIRMATION','Preview your current cart and confirm again.');
+    fail('INVALID_CONFIRMATION','That confirmation is no longer valid. Your cart, budget or delivery limits may have changed. Preview your current cart and confirm again.');
   }
   if (!Number.isFinite(checkout.expires) || checkout.expires <= Date.now()) {
     fail('CONFIRMATION_EXPIRED','That confirmation expired. Preview your current cart and confirm again.');
@@ -469,7 +469,9 @@ function placeOrder(state,args) {
   invalidate(state);
   return { order:publicOrder(order), cart:cartSnapshot(state) };
 }
-const stageOffsets = [[0,'PLACED'],[5,'ACCEPTED'],[12,'PREPARING'],[24,'OUT_FOR_DELIVERY'],[42,'DELIVERED']];
+// Leave a real demo interaction window for cancellation while retaining
+// a complete 42-second lifecycle for a single authenticated SSE stream.
+const stageOffsets = [[0,'PLACED'],[5,'ACCEPTED'],[22,'PREPARING'],[30,'OUT_FOR_DELIVERY'],[42,'DELIVERED']];
 export function orderStatus(order, now = Date.now()) {
   const elapsed = (now - Date.parse(order.created_at)) / 1000;
   return order.cancelled_at ? 'CANCELLED' : stageOffsets.findLast(([offset])=>elapsed>=offset)?.[1] ?? 'PLACED';
@@ -490,7 +492,10 @@ function orderAction(state,args,cancel) {
   if (cancel) {
     const current = publicOrder(order);
     if (current.status === 'CANCELLED') return { order:current };
-    if (!['PLACED','ACCEPTED'].includes(current.status)) fail('NOT_CANCELLABLE','This order has started preparing and cannot be cancelled.');
+    if (!['PLACED','ACCEPTED'].includes(current.status)) {
+      const status = { PREPARING:'already being prepared', OUT_FOR_DELIVERY:'out for delivery', DELIVERED:'already delivered' }[current.status];
+      fail('NOT_CANCELLABLE', `This order is ${status ?? 'already in progress'} and cannot be cancelled.`);
+    }
     order.cancelled_at = new Date().toISOString();
   }
   return { order:publicOrder(order) };
@@ -532,6 +537,38 @@ function repeatOrder(state,args) {
   invalidate(state);
   return { cart:{...cart,budget:policy.budget,cart_version:state.cartVersion} };
 }
+/**
+ * Called only by the in-process Genie turn after parsing an explicit user
+ * budget/time edit. No public REST or MCP argument exposes this operation.
+ * Replace only the conversation budget or ETA, never a profile limit,
+ * diet or allergens. Invalidate old checkout IDs even for changes that
+ * leave the basket contents untouched. Keep the basket for user correction.
+ */
+export async function reviseChatLimits(userId, { budget, max_eta } = {}) {
+  const cap = number(budget,'budget',{min:0});
+  const eta = number(max_eta,'delivery ETA',{min:1,max:600});
+  return await transact(userId,state => {
+    if (!state.items.length) return cartSnapshot(state);
+    const prior = state.restrictions ?? {};
+    const next = { ...prior };
+    let changed = false;
+    const boundedCap = cap != null ? Math.min(cap,state.profile.budget) : undefined;
+    if (boundedCap != null && boundedCap !== (prior.budget ?? state.profile.budget)) {
+      next.budget = boundedCap;
+      changed = true;
+    }
+    if (eta != null && eta !== prior.maxEta) {
+      next.maxEta = eta;
+      changed = true;
+    }
+    if (changed) {
+      state.restrictions = next;
+      invalidate(state);
+    }
+    return cartSnapshot(state);
+  });
+}
+
 const readTools = new Set(['search_restaurants','get_menu','view_cart','track_order','list_orders']);
 export async function execute(userId, toolName, args = {}, internal = {}) {
   if (!args || typeof args !== 'object' || Array.isArray(args)) fail('INVALID_INPUT','Tool arguments must be an object.');

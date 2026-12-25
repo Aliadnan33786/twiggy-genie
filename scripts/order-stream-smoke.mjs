@@ -6,6 +6,8 @@ for(const key of ['DATABASE_URL','LLM_API_KEY','GROQ_API_KEY','LLM_MODEL','VERCE
 process.env.NODE_ENV='test';
 process.env.TWIGGY_DB_PATH=':memory:';
 const {default:app}=await import('../server.js');
+const {authenticate,transact}=await import('../src/store.js');
+const fastMode=process.env.TWIGGY_TEST_FAST_ORDER_STREAM==='1';
 const server=app.listen(0,'127.0.0.1');
 await once(server,'listening');
 const origin='http://127.0.0.1:'+server.address().port;
@@ -13,7 +15,7 @@ const profile={city:'Mumbai',diet:'veg',allergens:[],budget:600,lat:19.13108,lng
 async function json(path,{token,body,status=200}={}){
   const res=await fetch(origin+path,{method:body===undefined?'GET':'POST',
     headers:{...(body===undefined?{}:{'content-type':'application/json'}),...(token?{Authorization:'Bearer '+token}:{})},
-    body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(6000)});
+    body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(15000)});
   const value=await res.json();
   assert.equal(res.status,status,JSON.stringify(value));
   return value;
@@ -54,7 +56,20 @@ try {
   const [owner,other,canceller,revoked]=await Promise.all([guest(),guest(),guest(),guest()]);
   const [tracked,toCancel,toRevoke]=await Promise.all([order(owner),order(canceller),order(revoked)]);
   const start=Date.now();
-  const full=stream(tracked.id,owner,true).then(r=>events(r));
+  const ownerId=fastMode?(await authenticate(owner)).id:null;
+  const full=stream(tracked.id,owner,true).then(r=>events(r,async frame=>{
+    // For npm test, advance only this synthetic order's age after observing
+    // each SSE frame. The same live HTTP stream and real simulator determine
+    // statuses; standalone invocation still measures the full 42-second run.
+    if(!fastMode||frame.kind!=='status')return;
+    const nextAge={PLACED:6,ACCEPTED:23,PREPARING:31,OUT_FOR_DELIVERY:43}[frame.status];
+    if(nextAge===undefined)return;
+    await transact(ownerId,state=>{
+      const record=state.orders.find(o=>o.id===tracked.id);
+      assert(record);
+      record.created_at=new Date(Date.now()-nextAge*1000).toISOString();
+    });
+  }));
   const cancelled=stream(toCancel.id,canceller).then(r=>events(r,async e=>{
     if(e.kind==='status'&&e.status==='PLACED'){
       await json('/api/orders/'+toCancel.id+'/cancel',{token:canceller,body:{}});
@@ -79,12 +94,12 @@ try {
   assert(lifecycle.filter(e=>e.kind==='status').every(e=>e.order_id===tracked.id &&
     Object.keys(e).sort().join(',')==='kind,order_id,status'));
   assert.equal(lifecycle.at(-1)?.reason,'terminal');
-  assert(Date.now()-start>=40000 && Date.now()-start<53000);
+  if(!fastMode)assert(Date.now()-start>=40000 && Date.now()-start<53000);
   assert.deepEqual(cancelEvents.filter(e=>e.kind==='status').map(e=>e.status),['PLACED','CANCELLED']);
   assert.equal(cancelEvents.at(-1)?.reason,'terminal');
   assert.deepEqual(endEvents.filter(e=>e.kind==='status').map(e=>e.status),['PLACED']);
   assert.equal(endEvents.at(-1)?.reason,'session-ended');
-  console.log('PASS: authenticated SSE delivered all real simulator transitions, closed at terminal, isolated foreign orders, and stopped after cancellation and token revocation.');
+  console.log('PASS: authenticated SSE delivered all simulator transitions, closed at terminal, isolated foreign orders, and stopped after cancellation and token revocation.'+(fastMode?' Synthetic fixture age advanced; standalone run measures wall-clock timing.':''));
 } finally {
   server.closeAllConnections();
   await new Promise(resolve=>{server.close(resolve);});

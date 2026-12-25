@@ -5,7 +5,7 @@ import {McpServer} from '@modelcontextprotocol/sdk/server/mcp.js';
 import {StreamableHTTPServerTransport} from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import {InMemoryTransport} from '@modelcontextprotocol/sdk/inMemory.js';
 import {authenticate,createUser,login,revokeToken,cities,withChat,SESSION_MS,StoreError,takeRateBucket} from './src/store.js';
-import {execute,CommerceError,guestMenu,guestRestaurants,UNVERIFIED_MANUAL_ALLERGY} from './src/commerce.js';
+import {reviseChatLimits,execute,CommerceError,guestMenu,guestRestaurants,UNVERIFIED_MANUAL_ALLERGY} from './src/commerce.js';
 import {chat} from './src/genie.js';
 import {inputSchema,outputSchema,parseRestaurantQuery} from './src/mcp-schemas.js';
 import {createOrderSupport,getOrderSupport,SupportError} from './src/support.js';
@@ -185,6 +185,7 @@ async function manualCartAction(userId,tool,args){
     if(tool==='place_order'&&result.order){
       state.lastOrder=result.order.id;
       delete state.constraints;
+      delete state.mealDraft;
       delete state.paymentMethod;
     }
     return result;
@@ -274,7 +275,7 @@ app.post('/api/chat',async(req,res)=>{
       const server=createMcpServerForUser(x.id);
       await server.connect(serverTransport);
       try {
-        return await chat({token:x.token,profile:x.profile,message,baseUrl,state,mcpTransport:clientTransport,onTrace:streaming?(trace)=>event('tool',trace):undefined});
+        return await chat({token:x.token,profile:x.profile,message,baseUrl,state,mcpTransport:clientTransport,reviseLimits:limits=>reviseChatLimits(x.id,limits),onTrace:streaming?(trace)=>event('tool',trace):undefined});
       } finally { await server.close().catch(()=>{}); }
     });
     if(streaming){event('final',result);if(writable())res.end();}else if(writable())res.json(result);

@@ -3,6 +3,50 @@ A simulated food ordering assistant, catalogue and remote MCP server. Built
 from the India AI Open Twiggy dataset: 120 restaurants, 3,000 dishes, six cities
 and 40 published sample requests. No payments or real deliveries.
 
+## Judge quick start
+
+- **Live app:** [Twiggy Genie](https://twiggy-genie-ashen-xi.vercel.app) ·
+  [Partner Hub](https://twiggy-genie-ashen-xi.vercel.app/partner) ·
+  [Owner Insights](https://twiggy-genie-ashen-xi.vercel.app/owner-insights.html).
+- **Try it:** create a fresh fictional demo account, ask for a spicy vegetarian
+  meal including delivery and fees, under ₹300, within 30 minutes and without
+  peanuts; change your requirements, review the cart, and explicitly confirm
+  a simulated order. The checkout must never silently relax hard constraints.
+- **Remote MCP:** Streamable HTTP at
+  `https://twiggy-genie-ashen-xi.vercel.app/mcp`; obtain an isolated
+  24-hour bearer via [the test-token endpoint](#mcp-inspector-and-evaluator).
+  The eight contract tools are `search_restaurants`, `get_menu`,
+  `add_to_cart`, `view_cart`, `preview_order`, `place_order`,
+  `track_order`, and `cancel_order`. Three extras support cart edits,
+  order history and repeat orders.
+- **Architecture:** responsive web UI → Express / Genie → shared official MCP
+  SDK tools → commerce domain → SQLite (local) or PostgreSQL (hosted).
+  Optional Gemini parses intent; deterministic authorization, constraints,
+  price calculation, confirmation and order execution remain server-side.
+- **Safety:** account-scoped carts/orders, hashed credentials and tokens,
+  closed-restaurant protection, allergy/diet/budget enforcement, sanitized
+  catalogue projections, and single-use confirmation IDs (five-minute maximum) tied
+  to the current cart. A high-value checkout above ₹2,000 requires another
+  affirmative confirmation.
+- **Evidence:** [Dec 25 full local rerun](reports/dec25-local-eval.json)
+  of all 40 published intents: 34 verified, 6 manual reviews, zero observed
+  constraint violations, automated failures or errors. This deterministic run
+  is separate from the earlier hosted Gemini evaluation (31/40, two targeted
+  retests, 33/40 combined). These are our tests, not the organizer's private
+  judging results. The standard `npm test` command also passes 36/36 Node
+  test-runner entries (including all 18 judge-style checks).
+
+**Reproduce:** [local setup](#local-setup) · [MCP clients and test token](#mcp-inspector-and-evaluator)
+· [judge walkthrough](DEMO_GUIDE.md) · [architecture](ARCHITECTURE.md) ·
+[security](SECURITY.md) · [performance](PERFORMANCE.md).
+
+The original project and chronological development history are available on
+[GitLab](https://gitlab.com/adilnajeem678/twiggy-genie). A submitted GitHub
+mirror, if used, should preserve that history and identify the original
+source; repository eligibility is governed by the organizer's instructions.
+The implementation used AI-assisted development and testing; reports
+distinguish direct observations from limitations and further work.
+
 ## Local setup
 With Node 22.13+ (Node 24 recommended):
 ```sh
@@ -24,21 +68,75 @@ deterministic evals; the actual provider charge is not verified.
 Do not enter real personal, financial or medical details in the demo chat.
 
 ## MCP Inspector and evaluator
-```sh
-BASE=http://localhost:3000
-curl -s "$BASE/api/eval/token" -H 'Content-Type: application/json' \
-  -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
-```
-In MCP Inspector select Streamable HTTP, endpoint `$BASE/mcp`, and send
-`Authorization: Bearer <token>`. Start with `search_restaurants`, followed by
-`get_menu`, `add_to_cart`, `view_cart`, `preview_order`, confirmed
-`place_order`, `track_order`, or eligible `cancel_order`.
-Do not paste an active test token into screenshots or commits.
+
+This endpoint uses a per-user bearer, **not OAuth**. Judges can mint a
+fresh synthetic profile with the required `POST /api/eval/token` contract.
+The response is HTTP 201 with `{"token":"..."}`. Each grant refers to a
+different user's state, expires after 24 hours, and has no existing
+customer's private data. In a Bash shell:
 
 ```sh
+BASE=https://twiggy-genie-ashen-xi.vercel.app
+# Or BASE=http://localhost:3000 after npm run dev
+TOKEN=$(curl -fsS "$BASE/api/eval/token" -H 'Content-Type: application/json' \
+  -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}' \
+  | node -pe 'JSON.parse(require("node:fs").readFileSync(0,"utf8")).token')
+```
+
+### MCP Inspector (official client)
+
+Launch `npx @modelcontextprotocol/inspector` and set the transport to
+Streamable HTTP, URL to `$BASE/mcp` (substitute the actual base URL), and
+the request header to `Authorization: Bearer <token>`. The CLI alternative
+uses the same remote endpoint:
+
+```sh
+npx @modelcontextprotocol/inspector@2.5.0 --cli "$BASE/mcp" \
+  --transport http --method tools/list --header "Authorization: Bearer $TOKEN"
+```
+
+Start with `search_restaurants`, followed by `get_menu`, `add_to_cart`,
+`view_cart`, and `preview_order`. Review the quote with the user before
+calling `place_order` with its confirmation ID, then use `track_order` or
+eligible `cancel_order`. An order above ₹2,000 needs another confirmation
+after its initial approval. The CLI and official SDK client have been
+exercised on the live service; see the dated evidence below.
+
+### Connect Claude Desktop using a custom remote connector
+
+According to [Anthropic's connector setup guide](https://support.claude.com/en/articles/11176164-use-connectors-to-extend-claude-s-capabilities),
+Claude Desktop and Claude on the web support fixed request headers on
+custom remote connectors. Create a **personal** connection with a new
+synthetic evaluator token (do not share one credential with other users):
+
+1. Open Claude's Connectors settings, **Add → Custom → Web**.
+2. Name it Twiggy Genie and enter
+   `https://twiggy-genie-ashen-xi.vercel.app/mcp`.
+3. Choose **No sign in** for OAuth, and add a request header:
+   name `Authorization`, value `Bearer <your fresh token>`. This remains
+   authenticated at the Twiggy server.
+4. Enable the connector in a conversation; first request restaurant or
+   menu options. Treat order placement as a separate user-confirmed action.
+   Replace the private token after expiration, and disconnect after testing.
+
+This is the documented configuration path, not a claim of a completed
+Claude Desktop integration test. Claude's cloud-hosted connector cannot use
+a localhost URL. If the client's fixed-header option is unavailable, use
+MCP Inspector instead. ChatGPT's native remote MCP connector expects its
+supported authentication flow; a fixed eval token does not constitute an
+[OAuth implementation](https://developers.openai.com/plugins/build/auth).
+Native ChatGPT sign-in is not implemented or verified. Do not put a bearer
+in a URL, chat message, screenshots, shared config, or Git. Never turn
+off MCP authentication to accommodate a client.
+
+### Reproduce evaluation
+
+```sh
+npm test
 BASE_URL=http://localhost:3000 npm run smoke
 BASE_URL=http://localhost:3000 npm run eval -- --report=/tmp/twiggy-eval.json
 ```
+
 Report automated verdicts separately from manual-review cases, and provider cost
 only when attributable. See [ARCHITECTURE.md](ARCHITECTURE.md).
 
@@ -57,7 +155,7 @@ with Vercel CLI from the authorized owner account.
 `node scripts/domain-smoke.mjs` exercises the commerce rules in an isolated
 SQLite database without network or model access.
 
-## Verified local results
+## Verified local results (historical: December 21)
 December 21, 2026, Express at localhost with SQLite and no external model.
 The official MCP SDK smoke passed authentication, menu/schema discovery,
 allergen rejection, isolation, stale/replay protection and high-value
@@ -79,7 +177,8 @@ because the supplied ₹400 profile budget conflicts with the intended high
 value test; the dedicated high-budget smoke covers the second confirmation.
 
 Hosted PostgreSQL, a live model provider, a browser visual pass and Vercel
-production were not verified in this run.
+production were not verified in this historical local run; later sections
+document separate live verification.
 
 ## All-in customer flow
 Try “I have 300 rupees. Find me anything vegetarian including delivery and all.”
@@ -98,13 +197,13 @@ now quoted at ₹302 with fees; the agent did not add it to a ₹300 cart. See t
 [new report](reports/local-eval-all-in.json). The earlier report documents
 the item-only build, not the current checkout.
 
-## Live demo and stress QA (December 22)
+## Live demo and stress QA (historical: December 22)
 
 - App: https://twiggy-genie-ashen-xi.vercel.app
 - Remote Streamable HTTP: https://twiggy-genie-ashen-xi.vercel.app/mcp
-- Dedicated free Neon PostgreSQL connected in Vercel Hobby. A GitLab working
-  repo is connected to the project; contest rules require a fresh public GitHub
-  repository separately.
+- Dedicated free Neon PostgreSQL connected in Vercel Hobby. The original
+  GitLab repository is connected to the deployment; repository mirroring
+  does not require changing the live Vercel project.
 - External MCP clients use HTTP; Genie uses the same official SDK tool server
   with a linked in-memory transport, avoiding the observed self-HTTP timeout.
   MCP success output data now has a concrete schema per tool.
@@ -120,8 +219,9 @@ the item-only build, not the current checkout.
   [raw linked MCP eval](reports/local-eval-linked-mcp.json). Hosted LLM behavior
   is not established by these deterministic numbers.
 
-Official MCP Inspector CLI v2.5.0 connected to the live endpoint with an
-eval bearer token: all nine tools discovered, per-tool output data schemas
+At this December 22 checkpoint, official MCP Inspector CLI v2.5.0 connected
+to the live endpoint with an eval bearer token: all nine tools available at
+that time (the current contract exposes eleven) were discovered, and per-tool output data schemas
 present, search returned two candidates. Inspector schema portability check
 reported zero errors and ten warnings (five tools). A known injected fixture,
 Dosa Junction 7 (`R007`), returned its 17 eligible vegetarian peanut-free
@@ -132,14 +232,16 @@ found no matching eligible dishes for the five constrained searches, one
 nonexistent restaurant name, and the conflicting ₹400/high-value intent.
 These were not added to the automated pass count.
 
-## Premium interface and judge-style stress testing (December 22)
+## Premium interface and judge-style stress testing (historical: December 22)
 
-The responsive Genie UI now has clearer onboarding, a personal profile
-summary, itemized payable totals, explicit confirmation buttons, visible MCP
-trace, and automatic browser polling of simulated order stages. The confirmation
+At the December 22 premium-interface checkpoint, the responsive Genie UI
+added clearer onboarding, a personal profile summary, itemized payable totals,
+explicit confirmation buttons, visible MCP trace, and automatic browser polling
+of simulated order stages. The later order-stream release uses SSE with a polling
+fallback. The confirmation
 buttons send ordinary chat turns, so they cannot bypass checkout rules. The
-visual browser run timed out before navigation; UI syntax and mocked flows were
-checked, but final mobile/desktop browser verification remains outstanding.
+initial visual browser run timed out before navigation; UI syntax and mocked flows
+were checked at that point. See the subsequent complete browser pass below.
 
 Run the independent judge-style suite (starts its own local isolated server):
 
@@ -486,3 +588,47 @@ real provider inference; zero violations. Across the initial full evaluation
 and targeted reruns, 33 of 40 intents have a verified pass and seven remain
 manual review. This is not a fresh post-fix full 40-case run. See
 `reports/hosted-gemini-postfix.json`.
+
+
+## December 25 audit fixes and full evaluation
+
+The headline spicy vegetarian request now returns Pani Puri (medium heat 3/5),
+₹124 all-in (₹92 food + ₹27 delivery + ₹5 platform), 26-minute ETA, no listed
+peanut allergen, with an explicit checkout preview. Generic spicy requests
+include medium heat and prefer hotter eligible dishes; explicitly very spicy
+requests still require higher heat. Explicit conversation budget and ETA edits
+replace those limits, never the immutable account budget ceiling, diet, or
+allergens; changing a cart limit invalidates pending checkout confirmation.
+Quantity edits can be combined with preview. Cancellation is available during
+PLACED and ACCEPTED (~22 seconds); late cancellation explains the actual state.
+
+A **single complete deterministic local run** on the revised implementation
+([report](reports/dec25-local-eval.json)) executed the published 40 intents,
+with affirmative confirmation where required. The eval additionally checks the
+headline has a qualifying basket, chicken biryani quantity and matching dish,
+and the named restaurant constraint. Results: 34 verified (85%), 6 manual
+reviews, 0 automated failures, 0 errors, 0 observed constraint violations;
+mean 2.875 tool calls, 53 ms chat, 70 ms end to end, $0 external LLM cost.
+Local timings exclude Vercel or model network latency.
+
+Manual-review cases were 5 (₹400 source profile conflicts with testing a
+₹2,000+ confirmation; separate judge-style test exercises a high-budget
+profile), 6 (the exact requested restaurant name is absent from seed data
+and the injection check requires independent inspection), 15 and 29 (no open
+city catalogue entries for chicken biryani), 20 and 34 (no open dessert
+restaurants in the requested cities). These remain manual reviews rather
+than being converted into automatic passes.
+
+The standard `npm test` now discovers 15 focused HTTP/SDK regression cases
+and 20 existing smoke scripts (36 Node test-runner entries including the
+group), all passing in 30.2 seconds; the judge stress script contains 18
+additional assertions. The SSE CI test advances only the isolated fixture's
+clock to observe all five real streamed events quickly; the standalone
+`node scripts/order-stream-smoke.mjs` retains the wall-clock simulator check.
+An earlier full wall-clock suite passed 36/36 as well.
+
+The evaluator reports observed token-based estimated costs separately from
+verified billing; Gemini 3.5 Flash-Lite standard paid-tier rates on 25 Dec:
+$0.30 per million input and $2.50 per million output tokens, from
+[Google's official pricing](https://aistudio.google.com/docs/pricing#gemini-3.5-flash-lite).
+Fallback or missing usage may omit charges; actual billing is not verified.
