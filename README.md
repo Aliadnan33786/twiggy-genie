@@ -663,3 +663,4 @@ SQLite fixture deletion because Windows does not unlink open database files.
 Test teardown now drains work and closes the local SQLite handles before
 deletion; the close helper is restricted to local test mode. The corrected
 Linux full suite passes 36/36 (19.88 seconds).
+On Windows with Node.js v24.14.0, all 36 tests passed in 12.38 seconds, including the three SQLite smoke tests.
