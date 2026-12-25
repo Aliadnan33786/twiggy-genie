@@ -1,6 +1,6 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 
-// One connection covers the normal 42-second simulation and stays far
+// Reconnect across the 140-second simulation to keep each response
 // below the Node function time limit. Only short, independent reads run
 // at each tick; neither a transaction nor a checked-out DB connection is held.
 const maxStreamMs=52000;

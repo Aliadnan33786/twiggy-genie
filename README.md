@@ -5,6 +5,13 @@ and 40 published sample requests. No payments or real deliveries.
 
 ## Current ordering behavior
 
+[Release checks for dc16df3](reports/dec25-ordering-regression.json) cover all
+40 published requests. The local run and complete hosted rerun each verified
+34, with six requiring review, no observed constraint violations and no
+failures or errors. The first hosted attempt verified 33 and had one fetch
+error on case 26. The rerun used provider inference on 22 cases, deterministic
+fallback on 12 and rules alone on six. These runs are scored separately.
+
 The expanded Windows test suite passed all 44 entries, including streaming chat,
 MCP cart edits, cancellation and the simulator boundary at 120 seconds.
 
@@ -60,7 +67,7 @@ Do not put tokens in URLs or share them in screenshots.
   independently verified 34/40 intents (85%), six manual reviews, zero
   observed constraint violations, automated failures or errors. The fresh
   [full deterministic local rerun](reports/dec25-local-eval.json) also verified
-  34/40. The standard `npm test` command passes 36/36 Node test-runner entries
+  34/40. The standard `npm test` command passes 44/44 Node test-runner entries
   including all 18 judge-style checks. These are our tests, not the organizer's
   private judging results.
 
