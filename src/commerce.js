@@ -141,6 +141,8 @@ function queryScore(query, dish, restaurant) {
   const terms = clean(query).split(/\s+/).filter(x => x && !relaxWords.has(x));
   if (!terms.length) return 0;
   const name = clean(dish.name);
+  const variant = terms.find(t=>['regular','special','large','combo','medium','small'].includes(t));
+  if (variant && !dish.name.toLowerCase().endsWith('('+variant+')')) return -1;
   const description = clean(restaurant.name + ' ' + restaurant.cuisine);
   let score = 0;
   for (const word of terms) {
@@ -469,9 +471,8 @@ function placeOrder(state,args) {
   invalidate(state);
   return { order:publicOrder(order), cart:cartSnapshot(state) };
 }
-// Leave a real demo interaction window for cancellation while retaining
-// a complete 42-second lifecycle for a single authenticated SSE stream.
-const stageOffsets = [[0,'PLACED'],[5,'ACCEPTED'],[22,'PREPARING'],[30,'OUT_FOR_DELIVERY'],[42,'DELIVERED']];
+// Wall-clock time survives reconnects and process restarts.
+const stageOffsets = [[0,'PLACED'],[5,'ACCEPTED'],[120,'PREPARING'],[128,'OUT_FOR_DELIVERY'],[140,'DELIVERED']];
 export function orderStatus(order, now = Date.now()) {
   const elapsed = (now - Date.parse(order.created_at)) / 1000;
   return order.cancelled_at ? 'CANCELLED' : stageOffsets.findLast(([offset])=>elapsed>=offset)?.[1] ?? 'PLACED';

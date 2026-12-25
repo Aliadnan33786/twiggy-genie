@@ -130,8 +130,8 @@ A different failure was slow/stale SSE and spelling in the user nutrition
 question. We reproduced and measured, then fixed the region, query count,
 end-of-stream handling and intent route.
 
-**Results?** The supplied 40 deterministic intents have 33 verified passes,
-seven manual reviews, zero observed constraint violations. 18 judge-style
+**Results?** The supplied 40 deterministic intents have 34 verified passes,
+six manual reviews, zero observed constraint violations. 18 judge-style
 tests passed; these are not the organizer’s hidden tests. Dedicated
 ranking, security, cart/payment, repeat, support, browser and hosted
 tests also pass in the documented runs. No actual users, revenue or

@@ -184,7 +184,6 @@ async function manualCartAction(userId,tool,args){
     delete state.options;
     if(tool==='place_order'&&result.order){
       state.lastOrder=result.order.id;
-      delete state.constraints;
       delete state.mealDraft;
       delete state.paymentMethod;
     }

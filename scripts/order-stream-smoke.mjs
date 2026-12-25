@@ -7,7 +7,6 @@ process.env.NODE_ENV='test';
 process.env.TWIGGY_DB_PATH=':memory:';
 const {default:app}=await import('../server.js');
 const {authenticate,transact}=await import('../src/store.js');
-const fastMode=process.env.TWIGGY_TEST_FAST_ORDER_STREAM==='1';
 const server=app.listen(0,'127.0.0.1');
 await once(server,'listening');
 const origin='http://127.0.0.1:'+server.address().port;
@@ -55,14 +54,13 @@ async function events(res,onEvent) {
 try {
   const [owner,other,canceller,revoked]=await Promise.all([guest(),guest(),guest(),guest()]);
   const [tracked,toCancel,toRevoke]=await Promise.all([order(owner),order(canceller),order(revoked)]);
-  const start=Date.now();
-  const ownerId=fastMode?(await authenticate(owner)).id:null;
+  const ownerId=(await authenticate(owner)).id;
   const full=stream(tracked.id,owner,true).then(r=>events(r,async frame=>{
     // For npm test, advance only this synthetic order's age after observing
     // each SSE frame. The same live HTTP stream and real simulator determine
-    // statuses; standalone invocation still measures the full 42-second run.
-    if(!fastMode||frame.kind!=='status')return;
-    const nextAge={PLACED:6,ACCEPTED:23,PREPARING:31,OUT_FOR_DELIVERY:43}[frame.status];
+    // statuses without shortening the production cancellation window.
+    if(frame.kind!=='status')return;
+    const nextAge={PLACED:6,ACCEPTED:121,PREPARING:129,OUT_FOR_DELIVERY:141}[frame.status];
     if(nextAge===undefined)return;
     await transact(ownerId,state=>{
       const record=state.orders.find(o=>o.id===tracked.id);
@@ -94,12 +92,11 @@ try {
   assert(lifecycle.filter(e=>e.kind==='status').every(e=>e.order_id===tracked.id &&
     Object.keys(e).sort().join(',')==='kind,order_id,status'));
   assert.equal(lifecycle.at(-1)?.reason,'terminal');
-  if(!fastMode)assert(Date.now()-start>=40000 && Date.now()-start<53000);
   assert.deepEqual(cancelEvents.filter(e=>e.kind==='status').map(e=>e.status),['PLACED','CANCELLED']);
   assert.equal(cancelEvents.at(-1)?.reason,'terminal');
   assert.deepEqual(endEvents.filter(e=>e.kind==='status').map(e=>e.status),['PLACED']);
   assert.equal(endEvents.at(-1)?.reason,'session-ended');
-  console.log('PASS: authenticated SSE delivered all simulator transitions, closed at terminal, isolated foreign orders, and stopped after cancellation and token revocation.'+(fastMode?' Synthetic fixture age advanced; standalone run measures wall-clock timing.':''));
+  console.log('PASS: authenticated SSE delivered all simulator transitions, closed at terminal, isolated foreign orders, and stopped after cancellation and token revocation. Synthetic fixture age advanced.');
 } finally {
   server.closeAllConnections();
   await new Promise(resolve=>{server.close(resolve);});

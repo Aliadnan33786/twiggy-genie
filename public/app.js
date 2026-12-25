@@ -896,7 +896,7 @@ function applyTrackingStatus(s,order) {
 }
 function pollTracking(s,delay=5500) {
   if(!currentTracking(s)||document.hidden||s.timer||s.poll)return;
-  if(s.pollAttempts>=18){stopTracking();return;}
+  if(s.pollAttempts>=32){stopTracking();return;}
   s.timer=setTimeout(async()=>{
     s.timer=0;
     if(!currentTracking(s)||document.hidden)return;
@@ -927,7 +927,7 @@ function fallbackTracking(s) {
 }
 function resumeTracking(s) {
   if(!currentTracking(s)||document.hidden||s.source||s.timer||s.poll)return;
-  if(s.mode==='poll'||typeof EventSource!=='function'||s.sseAttempts>=2){
+  if(s.mode==='poll'||typeof EventSource!=='function'||s.sseAttempts>=3){
     s.mode='poll';
     pollTracking(s);
     return;
@@ -957,7 +957,7 @@ function resumeTracking(s) {
     try{reason=JSON.parse(event.data).reason;}catch{fallbackTracking(s);return;}
     if(reason==='session-ended'){clearAccount('Your session ended. Sign in to start a new chat.');return;}
     if(reason==='terminal'){stopTracking();return;}
-    if(reason==='reconnect'&&s.sseAttempts<2){
+    if(reason==='reconnect'&&s.sseAttempts<3){
       pauseTracking(s);
       s.timer=setTimeout(()=>{s.timer=0;resumeTracking(s);},900);
     }else fallbackTracking(s);

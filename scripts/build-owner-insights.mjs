@@ -9,7 +9,7 @@ const source = name => {
 const paths = {
   restaurants: 'data/restaurants.json',
   dishes: 'data/dishes.json',
-  intents: 'reports/local-eval-manual.json',
+  intents: 'reports/dec25-local-eval.json',
   guardrails: 'reports/product-regression.json',
   checkout: 'reports/manual-api-regression.json',
 };
@@ -89,7 +89,7 @@ const output = {
       meanToolCalls: summary.meanToolCalls.average,
       meanEndToEndMs: summary.meanEndToEndMs.average,
       rulesOnlySamples: summary.modeCounts.deterministic,
-      measuredProviderUsd: summary.meanUsd.average,
+      measuredProviderUsd: summary.estimatedMeanUsd.average,
     },
     guardrails: { attempted: guardrail.attempted, passed: guardrail.passed, failed: guardrail.failed },
     checkout: { attempted: checkout.passed + checkout.failed, passed: checkout.passed, failed: checkout.failed },

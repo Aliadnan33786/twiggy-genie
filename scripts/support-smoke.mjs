@@ -45,7 +45,7 @@ try {
   assert.equal((await post(other.cookie)).status,404);
   assert.deepEqual(await (await read(owner.cookie)).json(),{case:null,eligible:false});
   assert.equal((await post(owner.cookie)).status,409);
-  await transact(owner.id,state=>{state.orders[0].created_at=new Date(Date.now()-60_000).toISOString();});
+  await transact(owner.id,state=>{state.orders[0].created_at=new Date(Date.now()-160_000).toISOString();});
   assert.deepEqual(await (await read(owner.cookie)).json(),{case:null,eligible:true});
   assert.equal((await post(owner.cookie,{issue_type:'refund',note:''})).status,400);
   assert.equal((await post(owner.cookie,{issue_type:'wrong',note:'x'.repeat(301)})).status,400);

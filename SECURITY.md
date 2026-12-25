@@ -110,7 +110,7 @@ and settlement workflows. The demo kitchen has none of these powers.
 The integrated local test run passed all 11 functional suites, including 18/18
 judge-style tests, 6/6 ranking checks, exact budget, concurrency, projection,
 domain, repeat, support, authenticated remote-protocol smoke and the 40-intent
-evaluator. Of 40 supplied cases, 33 were verified passes and seven remain
+evaluator. In the December 25 evaluation, 34 of 40 cases passed and six require
 manual review, with no automated failures, request errors or observed
 constraint violations. Independent perimeter and safety-invariant scripts
 also passed. Chromium tests verified session cleanup and a full ordinary

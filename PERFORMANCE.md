@@ -75,8 +75,8 @@ local loopback timings; cloud cold starts, user connection and provider calls
 can change overall timing.
 
 Integrated local run: 15/15 functional suites passed, including 18/18
-judge-style tests and 6/6 ranking checks. Full 40-intent evaluation: 33
-verified passes, seven manual-review cases, no automated failures, request
+judge-style tests and 6/6 ranking checks. December 25 local 40-intent evaluation: 34
+verified passes, six manual-review cases, no automated failures, request
 errors or observed constraint violations. Independent 5/5 HTTP checks
 include exactly the user's typo, preserved pre-existing cart, signup/login,
 general questions, normal terminal SSE, and a fake hung model that emitted

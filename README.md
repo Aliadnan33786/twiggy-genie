@@ -3,6 +3,34 @@ A simulated food ordering assistant, catalogue and remote MCP server. Built
 from the India AI Open Twiggy dataset: 120 restaurants, 3,000 dishes, six cities
 and 40 published sample requests. No payments or real deliveries.
 
+## Current ordering behavior
+
+The expanded Windows test suite passed all 44 entries, including streaming chat,
+MCP cart edits, cancellation and the simulator boundary at 120 seconds.
+
+- “Pani puri regular” requires the Regular variant. If no eligible match exists,
+  ask for another variant. Genie will not silently choose Special.
+- “Show me vegetarian dishes under ₹300” quotes a separate meal including fees
+  without changing the current cart. Adding or checking out still checks the
+  complete basket. Removing the last item preserves chat preferences. Say
+  “reset preferences” with an empty basket to clear conversational filters.
+  Account restrictions always apply.
+- “Cancel” dismisses a pending preview or cancels a single eligible simulated
+  order. If both exist, specify “cancel preview” or “cancel my latest order”.
+  An explicit order ID is checked against the signed-in account.
+- The December 25 [hosted evaluation](reports/dec25-hosted-eval.json) verified
+  **34/40** intents with six cases for review and zero observed constraint
+  violations. Earlier dated results below describe previous releases.
+
+### Connector authentication
+
+The Streamable HTTP endpoint requires an account-scoped bearer token.
+Use an MCP client that can send a fixed Authorization header. Native OAuth
+discovery and interactive sign-in are unavailable. An OAuth-only client
+needs a separate authorization service with verified redirect registration,
+PKCE, resource binding, consent, expiring single-use codes and replay tests.
+Do not put tokens in URLs or share them in screenshots.
+
 ## Judge quick start
 
 - **Live app:** [Twiggy Genie](https://twiggy-genie-ashen-xi.vercel.app) ·
@@ -575,7 +603,7 @@ include live network and database time and are not a latency guarantee.
 See the [sanitized per-case report](reports/hosted-gemini-eval.json).
 
 
-### Targeted post-evaluation correction (production `65b789b`)
+### Historical targeted post-evaluation correction (production `65b789b`)
 
 The original hosted Gemini-enabled run had 31 verified / 9 review, with no
 observed constraint violations. Two previously valid broad requests became
@@ -600,7 +628,9 @@ requests still require higher heat. Explicit conversation budget and ETA edits
 replace those limits, never the immutable account budget ceiling, diet, or
 allergens; changing a cart limit invalidates pending checkout confirmation.
 Quantity edits can be combined with preview. Cancellation is available during
-PLACED and ACCEPTED (~22 seconds); late cancellation explains the actual state.
+PLACED and ACCEPTED for the first 120 seconds. Preparing begins at 120 seconds,
+Out for delivery at 128 and Delivered at 140. The browser reconnects to the
+status stream and falls back to polling when needed.
 
 A **single complete deterministic local run** on the revised implementation
 ([report](reports/dec25-local-eval.json)) executed the published 40 intents,
@@ -619,12 +649,12 @@ city catalogue entries for chicken biryani), 20 and 34 (no open dessert
 restaurants in the requested cities). These remain manual reviews rather
 than being converted into automatic passes.
 
-The standard `npm test` now discovers 15 focused HTTP/SDK regression cases
+The initial December 25 `npm test` run included 15 focused HTTP/SDK regression cases
 and 20 existing smoke scripts (36 Node test-runner entries including the
 group), all passing in 30.2 seconds; the judge stress script contains 18
 additional assertions. The SSE CI test advances only the isolated fixture's
-clock to observe all five real streamed events quickly; the standalone
-`node scripts/order-stream-smoke.mjs` retains the wall-clock simulator check.
+clock to observe all five streamed events quickly. The standalone test uses
+the same fixture strategy.
 An earlier full wall-clock suite passed 36/36 as well.
 
 The evaluator reports observed token-based estimated costs separately from

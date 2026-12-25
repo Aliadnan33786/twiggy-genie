@@ -40,7 +40,7 @@ test('local smoke suites', { concurrency: 3, timeout: 240_000 }, async suite => 
   await Promise.all(ordered.map(name => suite.test(name, { timeout: 90_000 }, async t => {
     try {
       const { stdout, stderr } = await run(process.execPath, ['scripts/' + name + '.mjs'], {
-        cwd: root, env: { ...env, ...(name === 'order-stream-smoke' ? { TWIGGY_TEST_FAST_ORDER_STREAM: '1' } : {}) }, timeout: 80_000, maxBuffer: 2_000_000,
+        cwd: root, env, timeout: 80_000, maxBuffer: 2_000_000,
       });
       // Retain concise assertion evidence in TAP, including inner judge tests.
       for (const line of (stderr + '\n' + stdout).split('\n')) {

@@ -644,15 +644,15 @@
     "intents": {
       "attempted": 40,
       "counts": {
-        "pass": 33,
+        "pass": 34,
         "fail": 0,
-        "manual-review": 7,
+        "manual-review": 6,
         "error": 0
       },
-      "verifiedSuccessRate": 0.825,
+      "verifiedSuccessRate": 0.85,
       "constraintViolations": 0,
-      "meanToolCalls": 2.8,
-      "meanEndToEndMs": 149.925,
+      "meanToolCalls": 2.875,
+      "meanEndToEndMs": 69.925,
       "rulesOnlySamples": 40,
       "measuredProviderUsd": 0
     },
@@ -677,8 +677,8 @@
       "sha256": "c83e1dea36bc499cc46e5b01205694a7c3315d16720ab6caea08b3ed15b15c23"
     },
     "intents": {
-      "path": "reports/local-eval-manual.json",
-      "sha256": "3fc1e5b5f0eae05b683187c95a9c55d168aff190fbaa62900fc77d2523819f9e"
+      "path": "reports/dec25-local-eval.json",
+      "sha256": "23ded33d9f511e467b3031b04c7df45ed8f441379db415a96f6eb3b680eb6e9c"
     },
     "guardrails": {
       "path": "reports/product-regression.json",

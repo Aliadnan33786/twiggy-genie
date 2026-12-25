@@ -44,7 +44,7 @@ Data: 120 restaurants, 3,000 dishes, six cities, 40 published test intents.
    explicitly. No actual credentials, payments, or real deliveries.
 8. Keep the tab visible. The order card and Genie thread receive the simulated
    stage updates without asking for a refresh. The current simulator delivers
-   in about 42 seconds; try cancelling one order within the first 22 seconds,
+   in about 140 seconds. Try saying “cancel” within the first two minutes,
    before preparation starts. Let another reach Delivered and open its support case.
 9. Try Recent orders → Repeat order, or ask "Order my usual." It rebuilds
    a cart at current prices and still needs confirmation.
@@ -125,13 +125,13 @@ order IDs and a durable event log.
 ## Results and limitations
 
 See README, SECURITY.md, PERFORMANCE.md and reports/ for verifiable
-test details. The 40-intent deterministic run has 33 verified passes,
-seven manual-review cases and no observed constraint violations; it is not
+test details. The 40-intent deterministic run has 34 verified passes,
+six manual-review cases and no observed constraint violations; it is not
 a claim of passing the organizer's hidden tests. The 18 judge-style tests
 are our synthetic regression cases. Voice and Hinglish are implemented. Customer
 tracking now pushes five simulated delivery stages over SSE into the order
 card and chat, with a polling fallback. All five stages were observed on a
-real local and hosted 42-second stream; the separate partner API smoke passed
+previous 42-second simulator run; the separate partner API smoke passed
 locally and on hosted PostgreSQL. The full production Gemini-enabled eval
 completed 40 cases: 31 verified, 9 manual reviews, zero observed violations;
 see the dated raw report and separate targeted post-fix checks in README.
