@@ -100,7 +100,12 @@ async function chatRequest(message, onDelta, onTool, signal) {
   if (typeof final?.reply !== 'string') throw new Error('The reply ended early.');
   return final;
 }
+let sessionNotice;
 function account(p) {
+  if (p && sessionNotice) {
+    sessionNotice.remove();
+    sessionNotice = null;
+  }
   stopTracking();
   profile = p;
   accountVersion++;
@@ -150,7 +155,7 @@ function clearAccount(message) {
   clearDemoCredentials();
   if ($('cart-sheet').open) $('cart-sheet').close();
   renderCart();
-  if (message) bubble('genie', message);
+  sessionNotice = message ? bubble('genie', message) : null;
   if (readyCatalogue) showScreen(true);
 }
 const accountChanges = (() => {

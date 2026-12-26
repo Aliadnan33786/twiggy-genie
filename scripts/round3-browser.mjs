@@ -22,6 +22,20 @@ try{
   await page.click('#demo-account');
   await page.click('#auth-submit');
   await page.waitForSelector('#auth-submit',{state:'hidden'});
+  const checkSession=async()=>{
+    await page.waitForFunction(()=>document.querySelector('#account').textContent==='Sign out');
+    const stale=/signed out|session ended|sign back in/i.test(await page.locator('#messages').innerText());
+    console.log('Signed-in chat contains obsolete session notice:',stale);
+    assert.equal(stale,false);
+  };
+  await checkSession();
+  await page.click('#account');
+  await page.waitForFunction(()=>document.querySelector('#account').textContent==='Sign in');
+  await page.click('#account');
+  await page.click('#demo-account');
+  await page.click('#auth-submit');
+  await page.waitForSelector('#auth-submit',{state:'hidden'});
+  await checkSession();
   await page.goto(url+'/#chat');
   await page.fill('#message','200 रुपये में कुछ तीखा चाहिए');
   await page.click('#send');
