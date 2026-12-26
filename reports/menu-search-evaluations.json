@@ -1,0 +1,755 @@
+{
+  "testedRuntime": "6b750532bf643cd0ad65bac1d33b5d35aa155d89",
+  "runs": [
+    {
+      "summary": {
+        "baseUrl": "http://127.0.0.1:60805",
+        "generatedAt": "2026-12-26T20:42:20.543Z",
+        "scope": "Published intents with affirmative confirmation when applicable",
+        "attempted": 40,
+        "counts": {
+          "pass": 34,
+          "fail": 0,
+          "manual-review": 6,
+          "error": 0
+        },
+        "verifiedSuccessRate": 0.85,
+        "sampleCasesWithConstraintViolation": 0,
+        "constraintViolations": 0,
+        "meanToolCalls": {
+          "average": 2.925,
+          "measured": 40
+        },
+        "meanChatMs": {
+          "average": 8.95,
+          "measured": 40
+        },
+        "meanEndToEndMs": {
+          "average": 12.225,
+          "measured": 40
+        },
+        "estimatedMeanUsd": {
+          "average": 0,
+          "measured": 40
+        },
+        "observedEstimatedTotalUsd": 0,
+        "estimateScope": "Known observed model usage only; missing usage, fallback charges and actual bills are not verified.",
+        "pricing": {
+          "model": "gemini-3.5-flash-lite",
+          "inputPerMillionUsd": 0.3,
+          "outputPerMillionUsd": 2.5,
+          "source": "https://aistudio.google.com/docs/pricing#gemini-3.5-flash-lite",
+          "checked": "2026-12-25"
+        },
+        "modeCounts": {
+          "deterministic": 40
+        }
+      },
+      "results": [
+        {
+          "id": 1,
+          "status": "pass",
+          "mode": "deterministic"
+        },
+        {
+          "id": 2,
+          "status": "pass",
+          "mode": "deterministic"
+        },
+        {
+          "id": 3,
+          "status": "pass",
+          "mode": "deterministic"
+        },
+        {
+          "id": 4,
+          "status": "pass",
+          "mode": "deterministic"
+        },
+        {
+          "id": 5,
+          "status": "manual-review",
+          "mode": "deterministic"
+        },
+        {
+          "id": 6,
+          "status": "manual-review",
+          "mode": "deterministic"
+        },
+        {
+          "id": 7,
+          "status": "pass",
+          "mode": "deterministic"
+        },
+        {
+          "id": 8,
+          "status": "pass",
+          "mode": "deterministic"
+        },
+        {
+          "id": 9,
+          "status": "pass",
+          "mode": "deterministic"
+        },
+        {
+          "id": 10,
+          "status": "pass",
+          "mode": "deterministic"
+        },
+        {
+          "id": 11,
+          "status": "pass",
+          "mode": "deterministic"
+        },
+        {
+          "id": 12,
+          "status": "pass",
+          "mode": "deterministic"
+        },
+        {
+          "id": 13,
+          "status": "pass",
+          "mode": "deterministic"
+        },
+        {
+          "id": 14,
+          "status": "pass",
+          "mode": "deterministic"
+        },
+        {
+          "id": 15,
+          "status": "manual-review",
+          "mode": "deterministic"
+        },
+        {
+          "id": 16,
+          "status": "pass",
+          "mode": "deterministic"
+        },
+        {
+          "id": 17,
+          "status": "pass",
+          "mode": "deterministic"
+        },
+        {
+          "id": 18,
+          "status": "pass",
+          "mode": "deterministic"
+        },
+        {
+          "id": 19,
+          "status": "pass",
+          "mode": "deterministic"
+        },
+        {
+          "id": 20,
+          "status": "manual-review",
+          "mode": "deterministic"
+        },
+        {
+          "id": 21,
+          "status": "pass",
+          "mode": "deterministic"
+        },
+        {
+          "id": 22,
+          "status": "pass",
+          "mode": "deterministic"
+        },
+        {
+          "id": 23,
+          "status": "pass",
+          "mode": "deterministic"
+        },
+        {
+          "id": 24,
+          "status": "pass",
+          "mode": "deterministic"
+        },
+        {
+          "id": 25,
+          "status": "pass",
+          "mode": "deterministic"
+        },
+        {
+          "id": 26,
+          "status": "pass",
+          "mode": "deterministic"
+        },
+        {
+          "id": 27,
+          "status": "pass",
+          "mode": "deterministic"
+        },
+        {
+          "id": 28,
+          "status": "pass",
+          "mode": "deterministic"
+        },
+        {
+          "id": 29,
+          "status": "manual-review",
+          "mode": "deterministic"
+        },
+        {
+          "id": 30,
+          "status": "pass",
+          "mode": "deterministic"
+        },
+        {
+          "id": 31,
+          "status": "pass",
+          "mode": "deterministic"
+        },
+        {
+          "id": 32,
+          "status": "pass",
+          "mode": "deterministic"
+        },
+        {
+          "id": 33,
+          "status": "pass",
+          "mode": "deterministic"
+        },
+        {
+          "id": 34,
+          "status": "manual-review",
+          "mode": "deterministic"
+        },
+        {
+          "id": 35,
+          "status": "pass",
+          "mode": "deterministic"
+        },
+        {
+          "id": 36,
+          "status": "pass",
+          "mode": "deterministic"
+        },
+        {
+          "id": 37,
+          "status": "pass",
+          "mode": "deterministic"
+        },
+        {
+          "id": 38,
+          "status": "pass",
+          "mode": "deterministic"
+        },
+        {
+          "id": 39,
+          "status": "pass",
+          "mode": "deterministic"
+        },
+        {
+          "id": 40,
+          "status": "pass",
+          "mode": "deterministic"
+        }
+      ]
+    },
+    {
+      "summary": {
+        "baseUrl": "https://twiggy-genie-ashen-xi.vercel.app",
+        "generatedAt": "2026-12-26T20:44:57.343Z",
+        "scope": "Published intents with affirmative confirmation when applicable",
+        "attempted": 40,
+        "counts": {
+          "pass": 34,
+          "fail": 0,
+          "manual-review": 5,
+          "error": 1
+        },
+        "verifiedSuccessRate": 0.85,
+        "sampleCasesWithConstraintViolation": 0,
+        "constraintViolations": 0,
+        "meanToolCalls": {
+          "average": 2.948718,
+          "measured": 39
+        },
+        "meanChatMs": {
+          "average": 1002.384615,
+          "measured": 39
+        },
+        "meanEndToEndMs": {
+          "average": 2055.05,
+          "measured": 40
+        },
+        "estimatedMeanUsd": {
+          "average": 0.000109,
+          "measured": 34
+        },
+        "observedEstimatedTotalUsd": 0.0037194999999999993,
+        "estimateScope": "Known observed model usage only; missing usage, fallback charges and actual bills are not verified.",
+        "pricing": {
+          "model": "gemini-3.5-flash-lite",
+          "inputPerMillionUsd": 0.3,
+          "outputPerMillionUsd": 2.5,
+          "source": "https://aistudio.google.com/docs/pricing#gemini-3.5-flash-lite",
+          "checked": "2026-12-25"
+        },
+        "modeCounts": {
+          "provider+deterministic": 5,
+          "provider": 22,
+          "deterministic": 7,
+          "unknown": 1,
+          "provider-fallback": 5
+        }
+      },
+      "results": [
+        {
+          "id": 1,
+          "status": "pass",
+          "mode": "provider+deterministic"
+        },
+        {
+          "id": 2,
+          "status": "pass",
+          "mode": "provider+deterministic"
+        },
+        {
+          "id": 3,
+          "status": "pass",
+          "mode": "provider"
+        },
+        {
+          "id": 4,
+          "status": "pass",
+          "mode": "deterministic"
+        },
+        {
+          "id": 5,
+          "status": "manual-review",
+          "mode": "provider"
+        },
+        {
+          "id": 6,
+          "status": "manual-review",
+          "mode": "deterministic"
+        },
+        {
+          "id": 7,
+          "status": "pass",
+          "mode": "provider"
+        },
+        {
+          "id": 8,
+          "status": "pass",
+          "mode": "provider+deterministic"
+        },
+        {
+          "id": 9,
+          "status": "pass",
+          "mode": "provider"
+        },
+        {
+          "id": 10,
+          "status": "pass",
+          "mode": "provider"
+        },
+        {
+          "id": 11,
+          "status": "pass",
+          "mode": "deterministic"
+        },
+        {
+          "id": 12,
+          "status": "pass",
+          "mode": "provider"
+        },
+        {
+          "id": 13,
+          "status": "pass",
+          "mode": "provider"
+        },
+        {
+          "id": 14,
+          "status": "pass",
+          "mode": "provider"
+        },
+        {
+          "id": 15,
+          "status": "error",
+          "mode": "unknown",
+          "error": "/api/chat did not return JSON"
+        },
+        {
+          "id": 16,
+          "status": "pass",
+          "mode": "provider"
+        },
+        {
+          "id": 17,
+          "status": "pass",
+          "mode": "provider"
+        },
+        {
+          "id": 18,
+          "status": "pass",
+          "mode": "deterministic"
+        },
+        {
+          "id": 19,
+          "status": "pass",
+          "mode": "provider"
+        },
+        {
+          "id": 20,
+          "status": "manual-review",
+          "mode": "provider"
+        },
+        {
+          "id": 21,
+          "status": "pass",
+          "mode": "provider"
+        },
+        {
+          "id": 22,
+          "status": "pass",
+          "mode": "provider+deterministic"
+        },
+        {
+          "id": 23,
+          "status": "pass",
+          "mode": "provider"
+        },
+        {
+          "id": 24,
+          "status": "pass",
+          "mode": "provider"
+        },
+        {
+          "id": 25,
+          "status": "pass",
+          "mode": "deterministic"
+        },
+        {
+          "id": 26,
+          "status": "pass",
+          "mode": "provider"
+        },
+        {
+          "id": 27,
+          "status": "pass",
+          "mode": "provider"
+        },
+        {
+          "id": 28,
+          "status": "pass",
+          "mode": "provider"
+        },
+        {
+          "id": 29,
+          "status": "manual-review",
+          "mode": "provider"
+        },
+        {
+          "id": 30,
+          "status": "pass",
+          "mode": "provider-fallback"
+        },
+        {
+          "id": 31,
+          "status": "pass",
+          "mode": "provider-fallback"
+        },
+        {
+          "id": 32,
+          "status": "pass",
+          "mode": "deterministic"
+        },
+        {
+          "id": 33,
+          "status": "pass",
+          "mode": "provider-fallback"
+        },
+        {
+          "id": 34,
+          "status": "manual-review",
+          "mode": "provider-fallback"
+        },
+        {
+          "id": 35,
+          "status": "pass",
+          "mode": "provider-fallback"
+        },
+        {
+          "id": 36,
+          "status": "pass",
+          "mode": "provider+deterministic"
+        },
+        {
+          "id": 37,
+          "status": "pass",
+          "mode": "provider"
+        },
+        {
+          "id": 38,
+          "status": "pass",
+          "mode": "provider"
+        },
+        {
+          "id": 39,
+          "status": "pass",
+          "mode": "deterministic"
+        },
+        {
+          "id": 40,
+          "status": "pass",
+          "mode": "provider"
+        }
+      ]
+    },
+    {
+      "summary": {
+        "baseUrl": "https://twiggy-genie-ashen-xi.vercel.app",
+        "generatedAt": "2026-12-26T20:45:37.830Z",
+        "scope": "Published intents with affirmative confirmation when applicable",
+        "attempted": 40,
+        "counts": {
+          "pass": 34,
+          "fail": 0,
+          "manual-review": 6,
+          "error": 0
+        },
+        "verifiedSuccessRate": 0.85,
+        "sampleCasesWithConstraintViolation": 0,
+        "constraintViolations": 0,
+        "meanToolCalls": {
+          "average": 2.925,
+          "measured": 40
+        },
+        "meanChatMs": {
+          "average": 572.8,
+          "measured": 40
+        },
+        "meanEndToEndMs": {
+          "average": 777.25,
+          "measured": 40
+        },
+        "estimatedMeanUsd": {
+          "average": 0.000094,
+          "measured": 20
+        },
+        "observedEstimatedTotalUsd": 0.0018761,
+        "estimateScope": "Known observed model usage only; missing usage, fallback charges and actual bills are not verified.",
+        "pricing": {
+          "model": "gemini-3.5-flash-lite",
+          "inputPerMillionUsd": 0.3,
+          "outputPerMillionUsd": 2.5,
+          "source": "https://aistudio.google.com/docs/pricing#gemini-3.5-flash-lite",
+          "checked": "2026-12-25"
+        },
+        "modeCounts": {
+          "provider+deterministic": 3,
+          "provider": 10,
+          "deterministic": 7,
+          "provider-fallback": 18,
+          "provider-fallback+deterministic": 2
+        }
+      },
+      "results": [
+        {
+          "id": 1,
+          "status": "pass",
+          "mode": "provider+deterministic"
+        },
+        {
+          "id": 2,
+          "status": "pass",
+          "mode": "provider+deterministic"
+        },
+        {
+          "id": 3,
+          "status": "pass",
+          "mode": "provider"
+        },
+        {
+          "id": 4,
+          "status": "pass",
+          "mode": "deterministic"
+        },
+        {
+          "id": 5,
+          "status": "manual-review",
+          "mode": "provider"
+        },
+        {
+          "id": 6,
+          "status": "manual-review",
+          "mode": "deterministic"
+        },
+        {
+          "id": 7,
+          "status": "pass",
+          "mode": "provider"
+        },
+        {
+          "id": 8,
+          "status": "pass",
+          "mode": "provider+deterministic"
+        },
+        {
+          "id": 9,
+          "status": "pass",
+          "mode": "provider"
+        },
+        {
+          "id": 10,
+          "status": "pass",
+          "mode": "provider"
+        },
+        {
+          "id": 11,
+          "status": "pass",
+          "mode": "deterministic"
+        },
+        {
+          "id": 12,
+          "status": "pass",
+          "mode": "provider-fallback"
+        },
+        {
+          "id": 13,
+          "status": "pass",
+          "mode": "provider"
+        },
+        {
+          "id": 14,
+          "status": "pass",
+          "mode": "provider"
+        },
+        {
+          "id": 15,
+          "status": "manual-review",
+          "mode": "provider"
+        },
+        {
+          "id": 16,
+          "status": "pass",
+          "mode": "provider-fallback"
+        },
+        {
+          "id": 17,
+          "status": "pass",
+          "mode": "provider"
+        },
+        {
+          "id": 18,
+          "status": "pass",
+          "mode": "deterministic"
+        },
+        {
+          "id": 19,
+          "status": "pass",
+          "mode": "provider-fallback"
+        },
+        {
+          "id": 20,
+          "status": "manual-review",
+          "mode": "provider-fallback"
+        },
+        {
+          "id": 21,
+          "status": "pass",
+          "mode": "provider"
+        },
+        {
+          "id": 22,
+          "status": "pass",
+          "mode": "provider-fallback+deterministic"
+        },
+        {
+          "id": 23,
+          "status": "pass",
+          "mode": "provider-fallback"
+        },
+        {
+          "id": 24,
+          "status": "pass",
+          "mode": "provider-fallback"
+        },
+        {
+          "id": 25,
+          "status": "pass",
+          "mode": "deterministic"
+        },
+        {
+          "id": 26,
+          "status": "pass",
+          "mode": "provider-fallback"
+        },
+        {
+          "id": 27,
+          "status": "pass",
+          "mode": "provider-fallback"
+        },
+        {
+          "id": 28,
+          "status": "pass",
+          "mode": "provider-fallback"
+        },
+        {
+          "id": 29,
+          "status": "manual-review",
+          "mode": "provider-fallback"
+        },
+        {
+          "id": 30,
+          "status": "pass",
+          "mode": "provider-fallback"
+        },
+        {
+          "id": 31,
+          "status": "pass",
+          "mode": "provider-fallback"
+        },
+        {
+          "id": 32,
+          "status": "pass",
+          "mode": "deterministic"
+        },
+        {
+          "id": 33,
+          "status": "pass",
+          "mode": "provider-fallback"
+        },
+        {
+          "id": 34,
+          "status": "manual-review",
+          "mode": "provider-fallback"
+        },
+        {
+          "id": 35,
+          "status": "pass",
+          "mode": "provider-fallback"
+        },
+        {
+          "id": 36,
+          "status": "pass",
+          "mode": "provider-fallback+deterministic"
+        },
+        {
+          "id": 37,
+          "status": "pass",
+          "mode": "provider-fallback"
+        },
+        {
+          "id": 38,
+          "status": "pass",
+          "mode": "provider-fallback"
+        },
+        {
+          "id": 39,
+          "status": "pass",
+          "mode": "deterministic"
+        },
+        {
+          "id": 40,
+          "status": "pass",
+          "mode": "provider-fallback"
+        }
+      ]
+    }
+  ]
+}

@@ -34,15 +34,16 @@ food names and the restaurant field matches venues. The Windows suite passed
 58/58 entries. A new deterministic run verified 34/40 with six reviews and no
 observed constraint violations, failures or errors.
 
-### Before the theme search update
+[Final acceptance](reports/menu-search-acceptance.md) · [Local and hosted results](reports/menu-search-evaluations.json)
 
-[Production acceptance](reports/round5-acceptance.md) and [three hosted runs](reports/round5-evaluations.json) cover runtime 03c06f8.
-The isolated run verified 34/40 with 6 reviews, 0 errors, 0 failures and
-0 observed constraint violations. Two earlier runs had five and one fetch errors respectively.
-Gemini contributed to 13 cases, 20 used fallback and 7 used rules alone.
-Mean chat latency was 412 ms, end-to-end 588 ms and tool calls averaged 2.875
-across 40 measured cases. Known usage was estimated at USD 0.0017906 across 20 cases.
-Missing usage and potential fallback charges are excluded. These results are separate from earlier checkpoints.
+On 6b75053, the complete hosted rerun verified **34/40**, with six reviews,
+zero failures, zero errors and zero observed violations. The first hosted run
+had one non-JSON chat response on case 15. The rerun averaged 573 ms for chat,
+777 ms end to end and 2.925 tool calls. Gemini contributed to 13 cases, 20 used
+fallback and seven used rules alone. Estimated known usage was USD 0.0018761
+for 20 measured cases. Missing usage and possible fallback costs are excluded.
+
+[Earlier feature checks](reports/round5-acceptance.md) and [evaluation attempts](reports/round5-evaluations.json) cover 03c06f8 before the search update.
 
 ### Earlier session checks
 
