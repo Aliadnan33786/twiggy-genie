@@ -3,6 +3,29 @@ A simulated food ordering assistant, catalogue and remote MCP server. Built
 from the India AI Open Twiggy dataset: 120 restaurants, 3,000 dishes, six cities
 and 40 published sample requests. No payments or real deliveries.
 
+## Feature status
+
+[Live demo](https://twiggy-genie-ashen-xi.vercel.app) · [Demo login](#easy-demo-login) · [Setup](#local-setup) · [Environment template](.env.example) · [MCP tools and authentication](#mcp-inspector-and-evaluator) · [Architecture](ARCHITECTURE.md)
+
+| Area | Implemented and tested | Limits |
+| --- | --- | --- |
+| M1 Accounts | Sign-up, login, private profile, diet, allergens and budget | Use a fresh demo account. No real OTP. |
+| M2 Commerce | Catalogue, cart, fee-inclusive quotes, ETA, checkout and early cancellation | Payments and deliveries are simulated. |
+| M3 MCP | Authenticated Streamable HTTP at /mcp, eight required tools plus three extensions | Per-user bearer. No native OAuth. |
+| M4 Genie | Multi-turn ordering, English, Hinglish and common Hindi requests | Language coverage varies. Unknown requests may need clarification. |
+| M5 Guardrails | Server checks ownership, availability, declared allergens, diet and totals. Approval expires on timeout or cart edit. Orders above INR 2,000 need two approvals. | Seed data cannot establish cross-contamination safety. |
+| M6 Evaluation | 40 published cases run, 34 verified, six awaiting review | Zero observed violations in this run. Hidden tests unknown. |
+| G1 Streaming | SSE tool events, filtered arguments and final answer | No token-by-token model stream. |
+| G2 Memory | Recent orders and repeat with a fresh quote and confirmation | Scoped to the current account. |
+| G3 Tracking | Order status over SSE with polling fallback | Simulated stages, no courier GPS. |
+| Bonus | Mood Match group portions, support tickets, dictation and read-aloud | Voice depends on browser support and microphone permission for input. No shared-link group ordering or weather personalization. |
+
+## AI usage log
+
+- **Development and review, December 25–26.** ChatGPT/Codex assisted with regression analysis, implementation, tests, browser checks and documentation. Review feedback prompted checks for variant selection, Hindi requests, inherited preferences and named group orders. See the [regression cases](test/audit-regressions.test.mjs) and [walkthrough](DEMO_GUIDE.md).
+- **At runtime.** Gemini helps interpret requests. Server code validates catalogue choices, constraints and confirmation. Rules handle supported requests directly and provide fallback on model timeouts or errors. The customer must approve checkout.
+- **Evaluation, December 26.** The [hosted run](reports/dec26-hosted-summary.json) averaged 2.875 tool calls across 40 intents. Known model usage cost an estimated USD 0.0022708 total, about USD 0.000099 per measured case (23 of 40). Missing usage and possible fallback charges are excluded. This is a pricing estimate, not a bill. Cases 5, 6, 15, 20, 29 and 34 still require human review and are excluded from verified successes.
+
 ## Current ordering behavior
 
 [Production evaluation of 376ae4b](reports/dec26-hosted-summary.json) verified 34/40

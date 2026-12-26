@@ -37,6 +37,20 @@ API traffic, but do not replace gateway quotas, retention, monitoring or LLM
 provider quotas. Never put API keys in chat, source or reports. Use a separate
 PostgreSQL database for the demo.
 
+## Data model and runtime trade-offs
+
+Each restaurant has many dishes keyed by restaurant ID. The supplied catalogue
+provides availability. A customer row owns profile, cart, pending approval and
+order history in its state. Sessions reference that customer, and a separate
+chat row holds conversation state per customer. Partner accounts and sessions
+use separate tables. See [storage code](src/store.js).
+
+Updating one customer state atomically simplifies cart and confirmation checks,
+but serializes writes for that user and makes cross-order reporting harder.
+SQLite keeps local tests self-contained. PostgreSQL shares durable state across
+serverless instances. Timestamp-derived order stages avoid a background worker
+but cannot reflect real courier movements.
+
 ## Customer live tracking
 
 `GET /api/orders/:id/events` verifies authentication and order ownership before
