@@ -731,7 +731,7 @@ export async function chat({ token, profile = {}, message, baseUrl, mcpTransport
       return {...dish,comparison_label:labels.join(' + '),explanation:`Why: ${why} among these eligible menu choices.${room}`,budget_headroom:headroom};
     });
     const wins=pools.map(pool=>pool[0]);
-    const tradeoff=wins.every(Boolean) ? 'Compared with the cheapest, the fastest costs '+rupees(wins[1].quoted_total-wins[0].quoted_total)+
+    const tradeoff=wins.every(Boolean) ? 'The fastest costs '+rupees(wins[1].quoted_total-wins[0].quoted_total)+
       ' more than the cheapest and saves '+(wins[0].quoted_eta-wins[1].quoted_eta)+' min. Top rating: '+wins[2].rating+'/5. ' : '';
     return showPicks(picks,lookup,tradeoff+'Here’s how your options compare. Totals include simulated fees, delivery times are estimates, and ratings are from the seeded menu:');
   };
@@ -755,9 +755,13 @@ export async function chat({ token, profile = {}, message, baseUrl, mcpTransport
     if (lookup.max_price != null && lookup.max_price < 1) {
       return ask(`No menu options fit your ${rupees(lookup.max_price)} total cap, including fees.`);
     }
-    let matches = (await findOptions(lookup,optionFilters(lookup,{limit:75})))
-      .filter(d=>theme.names.test(d.name));
-    if (lookup.prefer_hot && matches.some(d=>Number(d.spice_level)>=4)) matches = matches.filter(d=>Number(d.spice_level)>=4);
+    const moodMatches = async scope => {
+      const matches = (await findOptions(scope,optionFilters(scope,{limit:75})))
+        .filter(d=>theme.names.test(d.name));
+      const hot = matches.filter(d=>Number(d.spice_level)>=4);
+      return scope.prefer_hot && hot.length ? hot : matches;
+    };
+    const matches = await moodMatches(lookup);
     const shown = new Set();
     const picks = matches.filter(d=>{
       const visible = d.name.replace(/\s*\([^)]*\)\s*$/,'').toLowerCase();
@@ -776,7 +780,8 @@ export async function chat({ token, profile = {}, message, baseUrl, mcpTransport
     if (!picks.length) {
       // Probe one inherited filter at a time. Never change a user's policy
       // while explaining why the original search failed.
-      if (axes.length && !cart.items.length) {
+      if (cart.items.length) return ask('I could not match this request with your existing cart and its limits. Remove the items and say “reset preferences” to start a separate meal. Your cart is unchanged.');
+      if (axes.length) {
         const active=axes.map(a=>a.label).join(' and ');
         const groups=axes.map(a=>[a]);
         if (axes.length===2) groups.push(axes);
@@ -784,13 +789,12 @@ export async function chat({ token, profile = {}, message, baseUrl, mcpTransport
           const probe={...lookup};
           const keys=group.flatMap(a=>a.keys);
           for(const k of keys) delete probe[k];
-          if (!(await findOptions(probe,optionFilters(probe,{limit:75}))).some(d=>theme.names.test(d.name))) continue;
+          if (!(await moodMatches(probe)).length) continue;
           state.relaxOffer={keys,local,mood:slant,expires:Date.now()+120000};
           return ask('No match with your earlier '+active+'. I found options by dropping only the '+
             group.map(a=>a.label).join(' and ')+'. Say “relax those preferences” to try that. Budget, diet and allergies stay in force.');
         }
-        return ask('Your earlier '+active+' still applies. Even without those preferences, no matching '+theme.label.toLowerCase()+
-          ' fits '+lookup.quantity+' portions within '+rupees(lookup.max_price)+' and your dietary limits. Try fewer portions.');
+        return ask('Your earlier '+active+' still applies. I could not verify a match in the returned menu results. Say “reset preferences” with an empty cart, then repeat the request. Your account restrictions and declared allergies stay in force.');
       }
       const count = slant.group ? ` for ${lookup.quantity} portions` : '';
       return ask(`I couldn’t find ${theme.label.toLowerCase()}${count} that fit all your limits. I haven’t changed your cart. Want to try a different food style?`);
@@ -845,7 +849,7 @@ export async function chat({ token, profile = {}, message, baseUrl, mcpTransport
     }
     if (/^reset (?:my )?(?:preferences|filters|limits)[.! ]*$/.test(s)) {
       if (cart.items?.length) return ask('Empty the cart before resetting chat preferences. Your account limits always apply.');
-      delete state.constraints;
+      state.constraints = {extra_allergens:state.constraints?.extra_allergens ?? []};
       delete state.mealDraft;
       delete state.moodDraft;
       delete state.options;
@@ -974,7 +978,8 @@ export async function chat({ token, profile = {}, message, baseUrl, mcpTransport
     }
     // “Compare options” can reuse the last browse scope, but an explicit
     // new dish, cuisine or restaurant takes precedence over that scope.
-    const previousBrowse = local.intent==='compare' && !local.query && !local.cuisine &&
+    const comparison = local.intent==='compare' && /\bcheapest\b/.test(s) && /\bfastest\b/.test(s) && /\bhighest rated\b/.test(s);
+    const previousBrowse = !(comparison && local.diet) && local.intent==='compare' && !local.query && !local.cuisine &&
       !local.restaurant && !local.restaurant_id && !local.dish_id ? state.options?.[0]?.plan : undefined;
     let plan = { ...mood?.inherited,...previousBrowse,...local };
     // A limit-only follow-up revises the current request; it is not a new
@@ -1013,10 +1018,33 @@ export async function chat({ token, profile = {}, message, baseUrl, mcpTransport
         } catch { usage = { mode:'deterministic', providerFallback:true, provider:config.source }; }
       }
     }
+    // Independent requests can replace a previous meal's transient preferences.
+    // Never infer this from model output, a reference, or an edit to a live cart.
+    const namedOrder = local.intent==='order' && (local.query || local.dish_id) &&
+      (local.restaurant || local.restaurant_id) && /\b(?:order|get me|buy)\b/.test(s);
+    const changedTopic = ['query','cuisine','restaurant','restaurant_id','dish_id']
+      .some(key=>local[key] && local[key]!==state.mealDraft?.[key]);
+    const discovery = local.intent==='search' && (lightQuick || changedTopic ||
+      local.max_price!=null && /\b(?:dishes|food|options|meals)\b/.test(s));
+    const related = /\b(?:same|previous|earlier|still|also|again|instead|another|more|these|those|that|this|it|keep|as before|my limits|add|cart|option)\b/.test(s);
+    const carried = [];
+    if (prior.max_price!=null && prior.max_price<profile.budget && prior.max_price!==local.max_price) carried.push(rupees(prior.max_price)+' cap');
+    if (prior.max_eta!=null && prior.max_eta!==local.max_eta) carried.push(prior.max_eta+'-minute ETA');
+    if ((prior.spice_min!=null || prior.spice_max!=null) && local.spice_min==null && local.spice_max==null) carried.push('spice preference');
+    if (!related && !retry && !option && !limitOnly && !mood && (namedOrder || discovery || comparison && !previousBrowse) && carried.length) {
+      if (!cart.items.length) {
+        for (const key of ['max_price','max_eta','spice_min','spice_max','prefer_hot']) delete state.constraints[key];
+        limitNotice = 'New meal: leaving behind the earlier '+carried.join(', ')+'. Account limits, diet and allergies still apply. ';
+      } else if (namedOrder && local.quantity>1 && !cart.items.some(d=>d.name.toLowerCase().includes(local.query ?? local.dish_id))) {
+        return ask('Your cart still has items and its limits apply. Remove them and say “reset preferences” before starting a separate order.');
+      } else {
+        limitNotice = 'Existing cart limits still apply. For a fresh start, empty the cart and say “reset preferences”. ';
+      }
+    }
     const filters = scopedPlan(plan, local, profile, state);
     const profileBudget = number(profile.budget ?? profile.default_budget, 1);
     if (local.max_price != null && profileBudget != null && local.max_price > profileBudget) {
-      limitNotice = `Your account budget is ${rupees(profileBudget)} maximum, so I’ll keep that cap. `;
+      limitNotice += `Your account budget is ${rupees(profileBudget)} maximum, so I’ll keep that cap. `;
     }
     // The commerce cart retains its own safety policy, even if chat state
     // changes. Only this authenticated in-process path can replace the old
@@ -1068,11 +1096,18 @@ export async function chat({ token, profile = {}, message, baseUrl, mcpTransport
     }
     if (lightQuick && plan.intent==='search') {
       const pool=await findOptions(filters,optionFilters(filters,{limit:75}));
-      const preferred=pool.filter(d=>/\b(?:salad|idli|upma|chaat|khichdi|sprouts)\b/i.test(d.name));
       if (!pool.length) return ask('No open menu matches your current limits. Would you like to change the timing or budget?');
-      return showPicks((preferred.length?preferred:pool).slice(0,3),filters,preferred.length ?
-        'Quick options such as salads, idli or chaat, ranked by ETA. “Light” is a menu-name preference, not a nutrition claim:' :
-        'No usual light picks fit. Here are the fastest eligible alternatives by ETA:');
+      // ETA first, then use lighter menu cues for ties. Collapse named variants.
+      const snack = d=>/\b(?:salad|idli|upma|chaat|khichdi|sprouts|dabeli|pani puri)\b/i.test(d.name);
+      const seen=new Set();
+      const picks=pool.sort((a,b)=>a.quoted_eta-b.quoted_eta || Number(snack(b))-Number(snack(a)) || a.quoted_total-b.quoted_total)
+        .filter(d=>{
+          const key=d.name.replace(/\s*\([^)]*\)\s*$/,'').trim().toLowerCase();
+          if (seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        }).slice(0,3);
+      return showPicks(picks,filters,'Fastest eligible options by ETA, including alternatives. Light is a menu-name preference for ties, not a nutrition claim.');
     }
     if (plan.intent === 'compare') return await compareMenu(filters);
     if (plan.intent === 'mood') return await matchMood(mood,filters,prior,local);

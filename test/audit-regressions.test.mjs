@@ -415,3 +415,47 @@ test('four concurrent SDK sessions isolate chat carts and inherited limits',asyn
     assert.equal((cart.cart??cart).items.length,i===0?1:0);
   }));
 });
+
+test('a new named office order separates meal preferences but preserves account safeguards',async()=>{
+  const t=await fresh({budget:5000});
+  const prompt='order 25 pani puri regular from urban junction 109 for the office party';
+  assert.equal((await chat(t,'मुझे 200 रुपये में कुछ तीखा चाहिए')).decision,'preview');
+  const held=await chat(t,prompt);
+  assert.equal(held.cart.items.length,1);
+  assert.match(held.reply,/reset preferences/i);
+  await chat(t,'remove it');
+  const large=await chat(t,prompt);
+  assert.equal(large.decision,'preview',large.reply);
+  assert.match(large.reply,/New meal/);
+  assert.equal(large.cart.total,2332);
+  assert.equal((await chat(t,'yes')).decision,'reconfirm');
+  assert.equal((await orders(t)).length,0);
+  assert.equal((await chat(t,'yes')).decision,'placed');
+  const small=await fresh({budget:500});
+  await chat(small,'show me spicy options under 200');
+  assert.equal((await chat(small,prompt)).cart.items.length,0);
+});
+test('fresh search drops old soft limits only, preserves declared allergy after reset',async()=>{
+  const t=await fresh({allergens:[]});
+  await chat(t,'show me spicy dishes under 200 within 10 minutes, no peanuts');
+  const next=await chat(t,'something light and quick under 250');
+  assert.match(next.reply,/New meal/);
+  assert(next.suggestions?.length,next.reply);
+  assert(next.suggestions.every(d=>d.total<=250&&!dishes.find(item=>item.name===d.name && venues.get(item.restaurant_id).name===d.restaurant_name).allergens.includes('peanut')));
+  await chat(t,'reset preferences');
+  assert.equal((await chat(t,'order dabeli regular from urban junction 109')).cart.items.length,0);
+});
+test('light suggestions prefer real fast dishes, collapse variants and respect ETA',async()=>{
+  const t=await fresh({allergens:[]});
+  const a=await chat(t,'something light and quick under 250');
+  assert.match(a.suggestions[0].name,/Dabeli/i,a.reply);
+  assert.equal(a.suggestions[0].total,124);
+  const names=a.suggestions.map(d=>d.name.split(' (')[0]);
+  assert.equal(new Set(names).size,names.length);
+  const b=await chat(t,'something light and quick under 250 within 25 minutes');
+  assert(b.suggestions?.every(d=>d.eta_minutes<=25),b.reply);
+  const c=await chat(t,'cheapest, fastest and highest rated jain dish');
+  assert.match(c.reply,/New meal/);
+  assert(c.suggestions.some(d=>d.total>250 && d.eta_minutes>0),c.reply);
+  assert.doesNotMatch(c.reply,/Compared with the cheapest/i);
+});

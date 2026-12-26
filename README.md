@@ -73,8 +73,11 @@ MCP cart edits, cancellation and the simulator boundary at 120 seconds.
   ask for another variant. Genie will not silently choose Special.
 - “Show me vegetarian dishes under ₹300” quotes a separate meal including fees
   without changing the current cart. Adding or checking out still checks the
-  complete basket. Removing the last item preserves chat preferences. Say
+  complete basket. Removing the last item preserves preferences for follow-ups. A new named
+  order or distinct discovery can start a fresh meal with an empty cart.
+  Genie identifies the earlier price, ETA or spice limits it drops. Say
   “reset preferences” with an empty basket to clear conversational filters.
+  Account restrictions and declared allergies remain active.
   Account restrictions always apply.
 - “Cancel” dismisses a pending preview or cancels a single eligible simulated
   order. If both exist, specify “cancel preview” or “cancel my latest order”.
@@ -121,7 +124,7 @@ Do not put tokens in URLs or share them in screenshots.
   independently verified 34/40 intents (85%), six manual reviews, zero
   observed constraint violations, automated failures or errors. The fresh
   [full deterministic local rerun](reports/dec26-local-eval.json) also verified
-  34/40. The standard `npm test` command passes 52/52 Node test-runner entries
+  34/40. The standard `npm test` command passes 55/55 Node test-runner entries
   including all 18 judge-style checks. These are our tests, not the organizer's
   private judging results.
 

@@ -1335,6 +1335,8 @@ function authBusy(busy) {
   if (busy) dom.form.setAttribute('aria-busy','true');
   else dom.form.removeAttribute('aria-busy');
 }
+dom.account.textContent = 'Sign in';
+dom.account.disabled = false;
 $('auth-mode').addEventListener('click', () => setMode(mode === 'login' ? 'signup' : 'login'));
 $('close-auth').addEventListener('click', () => dom.auth.close());
 dom.auth.addEventListener('cancel', event => { if ($('auth-submit').disabled) event.preventDefault(); });

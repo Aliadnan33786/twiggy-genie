@@ -16,7 +16,17 @@ try{
   page.setDefaultTimeout(8000);
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
-  await page.goto(url+'/#chat');
+  // Hold the deferred script to cover a first click on a slow connection.
+  let release;
+  const hold=new Promise(resolve=>{release=resolve});
+  await page.route('**/app.js',async route=>{await hold;await route.continue()},{times:1});
+  await page.goto(url+'/#chat',{waitUntil:'commit'});
+  await page.locator('#account').waitFor();
+  assert(await page.locator('#account').isDisabled());
+  release();
+  await page.click('#account');
+  await page.locator('dialog[open]').waitFor();
+  await page.click('#close-auth');
   await page.locator('#cities option').first().waitFor({state:'attached'});
   await page.click('#account');
   await page.click('#demo-account');
