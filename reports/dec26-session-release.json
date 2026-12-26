@@ -1,0 +1,146 @@
+{
+  "testedCommit": "8aa7dfe24a5ecdb33f72c17fcfaa236a1c925394",
+  "windowsTests": "52/52",
+  "browser": {
+    "before": "4f0e592 retained the old sign-out message after signing up again.",
+    "after": "Both clean and consecutive demo signup passed. Expanded trace, Hindi preview and cart controls passed.",
+    "viewports": [
+      "1366x900",
+      "390x844",
+      "500x800",
+      "390x667"
+    ],
+    "horizontalOverflowPx": 0
+  },
+  "inspector": "2.5.0 listed 11 tools",
+  "foodChecks": {
+    "testedCommit": "4f0e592",
+    "note": "Ordering code unchanged by the session fix.",
+    "hindi": "Provider-assisted Pav Bhaji preview INR 154",
+    "office": "25 Regular Pani Puri INR 2332. One yes required reconfirmation, then cancelled checkout.",
+    "movie": "Asked before dropping 30-minute ETA. Three portions INR 382, retained spice.",
+    "light": "Fast alternatives, first INR 124 at 26 minutes.",
+    "closed": "Spice Junction 13 reported closed, open alternatives offered, cart empty.",
+    "jain": "Lowest total and top rating shared a dish. Fastest saved 25 minutes for INR 293 more."
+  },
+  "runs": [
+    {
+      "summary": {
+        "baseUrl": "https://twiggy-genie-ashen-xi.vercel.app",
+        "generatedAt": "2026-12-26T20:18:28.209Z",
+        "scope": "Published intents with affirmative confirmation when applicable",
+        "attempted": 40,
+        "counts": {
+          "pass": 34,
+          "fail": 0,
+          "manual-review": 5,
+          "error": 1
+        },
+        "verifiedSuccessRate": 0.85,
+        "sampleCasesWithConstraintViolation": 0,
+        "constraintViolations": 0,
+        "meanToolCalls": {
+          "average": 2.871795,
+          "measured": 39
+        },
+        "meanChatMs": {
+          "average": 1448.282051,
+          "measured": 39
+        },
+        "meanEndToEndMs": {
+          "average": 2317.925,
+          "measured": 40
+        },
+        "estimatedMeanUsd": {
+          "average": 0.000108,
+          "measured": 33
+        },
+        "observedEstimatedTotalUsd": 0.003567,
+        "estimateScope": "Known observed model usage only; missing usage, fallback charges and actual bills are not verified.",
+        "pricing": {
+          "model": "gemini-3.5-flash-lite",
+          "inputPerMillionUsd": 0.3,
+          "outputPerMillionUsd": 2.5,
+          "source": "https://aistudio.google.com/docs/pricing#gemini-3.5-flash-lite",
+          "checked": "2026-12-25"
+        },
+        "modeCounts": {
+          "provider+deterministic": 4,
+          "provider": 22,
+          "deterministic": 7,
+          "provider-fallback+deterministic": 1,
+          "provider-fallback": 5,
+          "unknown": 1
+        }
+      },
+      "manualReview": [
+        5,
+        6,
+        15,
+        20,
+        29
+      ],
+      "fetchErrors": [
+        34
+      ]
+    },
+    {
+      "summary": {
+        "baseUrl": "https://twiggy-genie-ashen-xi.vercel.app",
+        "generatedAt": "2026-12-26T20:19:04.140Z",
+        "scope": "Published intents with affirmative confirmation when applicable",
+        "attempted": 40,
+        "counts": {
+          "pass": 34,
+          "fail": 0,
+          "manual-review": 6,
+          "error": 0
+        },
+        "verifiedSuccessRate": 0.85,
+        "sampleCasesWithConstraintViolation": 0,
+        "constraintViolations": 0,
+        "meanToolCalls": {
+          "average": 2.875,
+          "measured": 40
+        },
+        "meanChatMs": {
+          "average": 388.875,
+          "measured": 40
+        },
+        "meanEndToEndMs": {
+          "average": 561.85,
+          "measured": 40
+        },
+        "estimatedMeanUsd": {
+          "average": 0.000086,
+          "measured": 18
+        },
+        "observedEstimatedTotalUsd": 0.0015490999999999999,
+        "estimateScope": "Known observed model usage only; missing usage, fallback charges and actual bills are not verified.",
+        "pricing": {
+          "model": "gemini-3.5-flash-lite",
+          "inputPerMillionUsd": 0.3,
+          "outputPerMillionUsd": 2.5,
+          "source": "https://aistudio.google.com/docs/pricing#gemini-3.5-flash-lite",
+          "checked": "2026-12-25"
+        },
+        "modeCounts": {
+          "provider+deterministic": 3,
+          "provider": 8,
+          "deterministic": 7,
+          "provider-fallback": 20,
+          "provider-fallback+deterministic": 2
+        }
+      },
+      "manualReview": [
+        5,
+        6,
+        15,
+        20,
+        29,
+        34
+      ],
+      "fetchErrors": []
+    }
+  ]
+}

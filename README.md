@@ -28,6 +28,15 @@ and 40 published sample requests. No payments or real deliveries.
 
 ## Current ordering behavior
 
+[Session fix and hosted rerun on 8aa7dfe](reports/dec26-session-release.json)
+verified 34/40 with six reviews and zero observed violations, failures or errors.
+An earlier attempt had a fetch error on case 34. The complete rerun averaged
+2.875 calls, 389 ms chat and 562 ms end to end. Gemini contributed to 11 cases,
+22 used fallback and seven used rules alone. Estimated known usage was USD
+0.0015491 across 18 measured cases. Unreported usage and fallback charges
+are unknown. Browser tests covered first and consecutive signup, expanded
+trace and live cart at desktop and mobile sizes.
+
 [Production evaluation of 376ae4b](reports/dec26-hosted-summary.json) verified 34/40
 requests. Cases 5, 6, 15, 20, 29 and 34 need review. No failures, errors or
 constraint violations were observed. Gemini contributed to 16 cases, 17 used
