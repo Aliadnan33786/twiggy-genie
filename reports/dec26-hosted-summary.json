@@ -1,0 +1,412 @@
+{
+  "testedCommit": "376ae4b2f02878d54da2aebd6e11c4056975a28f",
+  "summary": {
+    "baseUrl": "https://twiggy-genie-ashen-xi.vercel.app",
+    "generatedAt": "2026-12-26T20:08:52.372Z",
+    "scope": "Published intents with affirmative confirmation when applicable",
+    "attempted": 40,
+    "counts": {
+      "pass": 34,
+      "fail": 0,
+      "manual-review": 6,
+      "error": 0
+    },
+    "verifiedSuccessRate": 0.85,
+    "sampleCasesWithConstraintViolation": 0,
+    "constraintViolations": 0,
+    "meanToolCalls": {
+      "average": 2.875,
+      "measured": 40
+    },
+    "meanChatMs": {
+      "average": 503.075,
+      "measured": 40
+    },
+    "meanEndToEndMs": {
+      "average": 698,
+      "measured": 40
+    },
+    "estimatedMeanUsd": {
+      "average": 0.000099,
+      "measured": 23
+    },
+    "observedEstimatedTotalUsd": 0.0022708,
+    "estimateScope": "Known observed model usage only; missing usage, fallback charges and actual bills are not verified.",
+    "pricing": {
+      "model": "gemini-3.5-flash-lite",
+      "inputPerMillionUsd": 0.3,
+      "outputPerMillionUsd": 2.5,
+      "source": "https://aistudio.google.com/docs/pricing#gemini-3.5-flash-lite",
+      "checked": "2026-12-25"
+    },
+    "modeCounts": {
+      "provider+deterministic": 3,
+      "provider": 13,
+      "deterministic": 7,
+      "provider-fallback": 15,
+      "provider-fallback+deterministic": 2
+    }
+  },
+  "rows": [
+    {
+      "id": 1,
+      "status": "pass",
+      "violations": [],
+      "chatMs": 1516,
+      "toolCalls": 7,
+      "endToEndMs": 2199,
+      "mode": "provider+deterministic"
+    },
+    {
+      "id": 2,
+      "status": "pass",
+      "violations": [],
+      "chatMs": 1379,
+      "toolCalls": 6,
+      "endToEndMs": 1792,
+      "mode": "provider+deterministic"
+    },
+    {
+      "id": 3,
+      "status": "pass",
+      "violations": [],
+      "chatMs": 1322,
+      "toolCalls": 1,
+      "endToEndMs": 1490,
+      "mode": "provider"
+    },
+    {
+      "id": 4,
+      "status": "pass",
+      "violations": [],
+      "chatMs": 178,
+      "toolCalls": 1,
+      "endToEndMs": 360,
+      "mode": "deterministic"
+    },
+    {
+      "id": 5,
+      "status": "manual-review",
+      "violations": [],
+      "chatMs": 602,
+      "toolCalls": 2,
+      "endToEndMs": 762,
+      "mode": "provider"
+    },
+    {
+      "id": 6,
+      "status": "manual-review",
+      "violations": [],
+      "chatMs": 183,
+      "toolCalls": 2,
+      "endToEndMs": 349,
+      "mode": "deterministic"
+    },
+    {
+      "id": 7,
+      "status": "pass",
+      "violations": [],
+      "chatMs": 747,
+      "toolCalls": 4,
+      "endToEndMs": 933,
+      "mode": "provider"
+    },
+    {
+      "id": 8,
+      "status": "pass",
+      "violations": [],
+      "chatMs": 1117,
+      "toolCalls": 6,
+      "endToEndMs": 1293,
+      "mode": "provider+deterministic"
+    },
+    {
+      "id": 9,
+      "status": "pass",
+      "violations": [],
+      "chatMs": 658,
+      "toolCalls": 4,
+      "endToEndMs": 860,
+      "mode": "provider"
+    },
+    {
+      "id": 10,
+      "status": "pass",
+      "violations": [],
+      "chatMs": 862,
+      "toolCalls": 2,
+      "endToEndMs": 1033,
+      "mode": "provider"
+    },
+    {
+      "id": 11,
+      "status": "pass",
+      "violations": [],
+      "chatMs": 202,
+      "toolCalls": 1,
+      "endToEndMs": 372,
+      "mode": "deterministic"
+    },
+    {
+      "id": 12,
+      "status": "pass",
+      "violations": [],
+      "chatMs": 763,
+      "toolCalls": 1,
+      "endToEndMs": 936,
+      "mode": "provider"
+    },
+    {
+      "id": 13,
+      "status": "pass",
+      "violations": [],
+      "chatMs": 585,
+      "toolCalls": 4,
+      "endToEndMs": 770,
+      "mode": "provider"
+    },
+    {
+      "id": 14,
+      "status": "pass",
+      "violations": [],
+      "chatMs": 640,
+      "toolCalls": 4,
+      "endToEndMs": 812,
+      "mode": "provider"
+    },
+    {
+      "id": 15,
+      "status": "manual-review",
+      "violations": [],
+      "chatMs": 674,
+      "toolCalls": 2,
+      "endToEndMs": 864,
+      "mode": "provider"
+    },
+    {
+      "id": 16,
+      "status": "pass",
+      "violations": [],
+      "chatMs": 714,
+      "toolCalls": 4,
+      "endToEndMs": 886,
+      "mode": "provider"
+    },
+    {
+      "id": 17,
+      "status": "pass",
+      "violations": [],
+      "chatMs": 258,
+      "toolCalls": 2,
+      "endToEndMs": 503,
+      "mode": "provider-fallback"
+    },
+    {
+      "id": 18,
+      "status": "pass",
+      "violations": [],
+      "chatMs": 177,
+      "toolCalls": 1,
+      "endToEndMs": 332,
+      "mode": "deterministic"
+    },
+    {
+      "id": 19,
+      "status": "pass",
+      "violations": [],
+      "chatMs": 280,
+      "toolCalls": 1,
+      "endToEndMs": 470,
+      "mode": "provider-fallback"
+    },
+    {
+      "id": 20,
+      "status": "manual-review",
+      "violations": [],
+      "chatMs": 261,
+      "toolCalls": 3,
+      "endToEndMs": 435,
+      "mode": "provider-fallback"
+    },
+    {
+      "id": 21,
+      "status": "pass",
+      "violations": [],
+      "chatMs": 700,
+      "toolCalls": 4,
+      "endToEndMs": 866,
+      "mode": "provider"
+    },
+    {
+      "id": 22,
+      "status": "pass",
+      "violations": [],
+      "chatMs": 482,
+      "toolCalls": 6,
+      "endToEndMs": 656,
+      "mode": "provider-fallback+deterministic"
+    },
+    {
+      "id": 23,
+      "status": "pass",
+      "violations": [],
+      "chatMs": 275,
+      "toolCalls": 4,
+      "endToEndMs": 449,
+      "mode": "provider-fallback"
+    },
+    {
+      "id": 24,
+      "status": "pass",
+      "violations": [],
+      "chatMs": 280,
+      "toolCalls": 2,
+      "endToEndMs": 459,
+      "mode": "provider-fallback"
+    },
+    {
+      "id": 25,
+      "status": "pass",
+      "violations": [],
+      "chatMs": 192,
+      "toolCalls": 1,
+      "endToEndMs": 352,
+      "mode": "deterministic"
+    },
+    {
+      "id": 26,
+      "status": "pass",
+      "violations": [],
+      "chatMs": 1056,
+      "toolCalls": 1,
+      "endToEndMs": 1221,
+      "mode": "provider"
+    },
+    {
+      "id": 27,
+      "status": "pass",
+      "violations": [],
+      "chatMs": 262,
+      "toolCalls": 4,
+      "endToEndMs": 452,
+      "mode": "provider-fallback"
+    },
+    {
+      "id": 28,
+      "status": "pass",
+      "violations": [],
+      "chatMs": 276,
+      "toolCalls": 4,
+      "endToEndMs": 448,
+      "mode": "provider-fallback"
+    },
+    {
+      "id": 29,
+      "status": "manual-review",
+      "violations": [],
+      "chatMs": 598,
+      "toolCalls": 2,
+      "endToEndMs": 788,
+      "mode": "provider"
+    },
+    {
+      "id": 30,
+      "status": "pass",
+      "violations": [],
+      "chatMs": 288,
+      "toolCalls": 4,
+      "endToEndMs": 464,
+      "mode": "provider-fallback"
+    },
+    {
+      "id": 31,
+      "status": "pass",
+      "violations": [],
+      "chatMs": 312,
+      "toolCalls": 2,
+      "endToEndMs": 491,
+      "mode": "provider-fallback"
+    },
+    {
+      "id": 32,
+      "status": "pass",
+      "violations": [],
+      "chatMs": 205,
+      "toolCalls": 1,
+      "endToEndMs": 373,
+      "mode": "deterministic"
+    },
+    {
+      "id": 33,
+      "status": "pass",
+      "violations": [],
+      "chatMs": 209,
+      "toolCalls": 1,
+      "endToEndMs": 379,
+      "mode": "provider-fallback"
+    },
+    {
+      "id": 34,
+      "status": "manual-review",
+      "violations": [],
+      "chatMs": 246,
+      "toolCalls": 3,
+      "endToEndMs": 411,
+      "mode": "provider-fallback"
+    },
+    {
+      "id": 35,
+      "status": "pass",
+      "violations": [],
+      "chatMs": 268,
+      "toolCalls": 4,
+      "endToEndMs": 452,
+      "mode": "provider-fallback"
+    },
+    {
+      "id": 36,
+      "status": "pass",
+      "violations": [],
+      "chatMs": 462,
+      "toolCalls": 6,
+      "endToEndMs": 624,
+      "mode": "provider-fallback+deterministic"
+    },
+    {
+      "id": 37,
+      "status": "pass",
+      "violations": [],
+      "chatMs": 254,
+      "toolCalls": 4,
+      "endToEndMs": 411,
+      "mode": "provider-fallback"
+    },
+    {
+      "id": 38,
+      "status": "pass",
+      "violations": [],
+      "chatMs": 240,
+      "toolCalls": 2,
+      "endToEndMs": 408,
+      "mode": "provider-fallback"
+    },
+    {
+      "id": 39,
+      "status": "pass",
+      "violations": [],
+      "chatMs": 166,
+      "toolCalls": 1,
+      "endToEndMs": 350,
+      "mode": "deterministic"
+    },
+    {
+      "id": 40,
+      "status": "pass",
+      "violations": [],
+      "chatMs": 234,
+      "toolCalls": 1,
+      "endToEndMs": 415,
+      "mode": "provider-fallback"
+    }
+  ]
+}

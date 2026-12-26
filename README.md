@@ -5,6 +5,12 @@ and 40 published sample requests. No payments or real deliveries.
 
 ## Current ordering behavior
 
+[Production evaluation of 376ae4b](reports/dec26-hosted-summary.json) verified 34/40
+requests. Cases 5, 6, 15, 20, 29 and 34 need review. No failures, errors or
+constraint violations were observed. Gemini contributed to 16 cases, 17 used
+deterministic fallback and seven used rules alone. Mean chat latency was 503 ms
+and mean end-to-end latency was 698 ms. Windows also passed 52/52 tests.
+
 The [December 26 local evaluation](reports/dec26-local-eval.json) verified 34/40
 requests. Six need review. There were zero observed constraint violations,
 errors or failures. All 40 ran with deterministic rules and no provider calls
