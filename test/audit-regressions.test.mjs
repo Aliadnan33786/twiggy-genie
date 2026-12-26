@@ -327,3 +327,91 @@ test('simulator allows cancellation until Preparing at two minutes',async()=>{
   assert.equal(orderStatus(order,120000),'PREPARING');
   assert.equal(orderStatus(order,140000),'DELIVERED');
 });
+
+test('Hindi and mixed-script budget, spice, ETA and allergen requests work offline', async()=>{
+  for (const text of ['200 रुपये में कुछ तीखा चाहिए','२०० रुपये में कुछ spicy चाहिए, ३० मिनट में, बिना मूंगफली']) {
+    const r=await chat(await fresh({allergens:[]}),text);
+    safePreview(r,{city:'Bengaluru',budget:200,eta:text.includes('मिनट')?30:600});
+    assert.equal(r.usage.mode,'deterministic');
+  }
+});
+test('named office party order wins over group inference and needs two approvals',async()=>{
+  const prompt='order 25 pani puri regular from urban junction 109 for the office party';
+  const token=await fresh({budget:5000});
+  const r=await chat(token,prompt);
+  assert.equal(r.decision,'preview',r.reply);
+  assert.equal(r.cart.items[0].quantity,25);
+  assert.equal(r.cart.restaurant_id,'R109');
+  assert.equal(r.cart.items[0].name,'Pani Puri (Regular)');
+  assert(r.cart.total>2000);
+  assert.equal((await chat(token,'yes')).decision,'reconfirm');
+  assert.equal((await orders(token)).length,0);
+  assert.equal((await chat(token,'yes')).decision,'placed');
+  const small=await fresh();
+  assert.equal((await chat(small,prompt.replace('25','51'))).cart.items.length,0);
+  const refused=await chat(small,prompt);
+  assert.equal(refused.cart.items.length,0);
+  assert.equal((await orders(small)).length,0);
+});
+test('three ranking criteria compare eligible Jain dishes without adding',async()=>{
+  const r=await chat(await fresh(),'cheapest, fastest and highest rated jain dish');
+  assert.equal(r.decision,'alternative',r.reply);
+  for(const label of ['Lowest total','Fastest','Highest rated'])assert(r.reply.includes(label),r.reply);
+  assert.equal(r.trace.filter(t=>t.name==='search_restaurants').length,3);
+  assert.equal(r.cart.items.length,0);
+  assert(r.suggestions.every(x=>x.eta_minutes>0&&x.total<=500&&x.rating>0));
+});
+test('light and quick uses priced menu matches without promising nutrition',async()=>{
+  const r=await chat(await fresh(),'something light and quick under 250');
+  assert(r.suggestions?.length,r.reply);
+  assert(r.suggestions.every(x=>x.total<=250&&x.eta_minutes>0));
+  assert.match(r.reply,/min/);
+  assert.equal(r.cart.items.length,0);
+});
+test('closed venue offers open alternatives without silently adding',async()=>{
+  const r=await chat(await fresh(),'order pani puri from Spice Junction 13');
+  assert.match(r.reply,/closed/i);
+  assert(r.suggestions?.length,r.reply);
+  assert(r.suggestions.every(x=>restaurants.some(v=>v.name===x.restaurant_name&&v.is_open)));
+  assert.equal(r.cart.items.length,0);
+});
+test('movie snacks explain inherited filters, require explicit opt-in and retain hard limits',async()=>{
+  const token=await fresh({budget:600});
+  await chat(token,'show me very spicy food in 10 minutes');
+  const fail=await chat(token,'Snacks for movie night for 3 under 600');
+  assert.match(fail.reply,/10.min/i);
+  assert.match(fail.reply,/spic|heat/i);
+  assert.equal(fail.cart.items.length,0);
+  const retry=await chat(token,'relax those preferences');
+  assert(retry.suggestions?.length,retry.reply);
+  assert(retry.suggestions.every(x=>x.quantity===3&&x.total<=600&&x.veg_type==='veg'));
+  assert.equal(retry.cart.items.length,0);
+});
+test('safe trace reports only allowlisted arguments and summaries',async()=>{
+  const token=await fresh();
+  const r=await chat(token,'pani puri regular');
+  const trace=JSON.stringify(r.trace);
+  assert(!trace.includes(token));
+  assert.doesNotMatch(trace,/confirmation_id|bearer|description|allergen|payment_method|address|order_id|profile/i);
+  assert(r.trace.some(x=>x.args?.quantity===1 && x.summary));
+});
+
+test('four concurrent SDK sessions isolate chat carts and inherited limits',async()=>{
+  await Promise.all([0,1,2,3].map(async i=>{
+    const token=await fresh({budget:600});
+    const client=await mcp(token);
+    assert.equal((await client.listTools()).tools.length,11);
+    if(i===0) assert.equal((await chat(token,headline)).decision,'preview');
+    else {
+      await chat(token,'show me spicy food in 30 minutes');
+      const r=await chat(token,'Snacks for movie night for 3 under 600');
+      assert.match(r.reply,/30.min/i);
+      assert.match(r.reply,/spic/i);
+      noPlacement(r);
+    }
+    const result=await tool(client,'view_cart');
+    assert(!result.isError);
+    const cart=JSON.parse(result.content[0].text);
+    assert.equal((cart.cart??cart).items.length,i===0?1:0);
+  }));
+});

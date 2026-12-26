@@ -205,7 +205,13 @@ function traceDetail(parent, trace) {
   const list = el('ol', 'trace-list');
   for (const entry of trace) {
     const name = typeof entry === 'string' ? entry : entry?.tool || entry?.name || entry?.toolName || 'Tool';
-    list.append(el('li', null, String(name).replaceAll('_', ' ')));
+    const item=el('li');
+    item.append(el('strong',null,String(name).replaceAll('_',' ')));
+    const fields=Object.entries(entry.args ?? {}).map(([k,v])=>k.replaceAll('_',' ')+' '+v);
+    const summary=entry.status==='error'?'Could not complete':entry.summary;
+    if (fields.length) item.append(el('span',null,fields.join(' · ')));
+    if (summary) item.append(el('span','trace-result',summary));
+    list.append(item);
   }
   d.append(list);
   parent.append(d);
@@ -427,6 +433,7 @@ function showScreen(refresh = false) {
     $('menu-submit').disabled = false;
   }
   currentScreen = route.screen;
+  syncCartLocation();
   for (const panel of document.querySelectorAll('[data-screen-panel]')) panel.hidden = panel.dataset.screenPanel !== currentScreen;
   const active = currentScreen === 'menu' ? 'restaurants' : currentScreen;
   for (const link of document.querySelectorAll('[data-nav]')) {
@@ -1118,10 +1125,17 @@ $('chat-form').addEventListener('submit', e => {
   const msg = dom.input.value.trim();
   if (msg) void submitChat(msg);
 });
+const wideChat = window.matchMedia('(min-width: 900px)');
+function syncCartLocation() {
+  if ($('cart-sheet').open) return;
+  const host = currentScreen === 'chat' && wideChat.matches ? $('chat-cart') : $('cart-home');
+  if ($('cart').parentElement !== host) host.append($('cart'));
+}
+wideChat.addEventListener('change',syncCartLocation);
 const mobile = window.matchMedia('(max-width: 650px)');
 function openCart() {
   if (!mobile.matches) {
-    navigate('#orders');
+    if (currentScreen !== 'chat' || !wideChat.matches) navigate('#orders');
     $('cart').scrollIntoView({block:'nearest'});
     $('cart-title').setAttribute('tabindex', '-1');
     $('cart-title').focus({preventScroll:true});
@@ -1136,7 +1150,7 @@ $('open-cart').addEventListener('click', openCart);
 $('menu-cart').addEventListener('click', openCart);
 $('venue-cart').addEventListener('click', openCart);
 $('close-cart').addEventListener('click', () => $('cart-sheet').close());
-$('cart-sheet').addEventListener('close', () => $('cart-home').append($('cart')));
+$('cart-sheet').addEventListener('close', syncCartLocation);
 mobile.addEventListener('change', event => { if (!event.matches && $('cart-sheet').open) $('cart-sheet').close(); });
 for (const button of document.querySelectorAll('[data-prompt]')) {
   button.addEventListener('click', () => draftMessage(button.dataset.prompt));

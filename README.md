@@ -5,6 +5,22 @@ and 40 published sample requests. No payments or real deliveries.
 
 ## Current ordering behavior
 
+The [December 26 local evaluation](reports/dec26-local-eval.json) verified 34/40
+requests. Six need review. There were zero observed constraint violations,
+errors or failures. All 40 ran with deterministic rules and no provider calls
+or provider fallbacks. The Linux suite passed 52/52 entries including four
+concurrent authenticated SDK sessions. These results are local.
+
+Genie recognizes common Hindi and mixed-script food requests. Unknown requests
+can use the configured model for read-only discovery. A named dish and venue
+take priority over party language. Closed venues use the supplied availability
+flag. Light picks use menu clues, without nutrition claims. Movie-night searches
+explain inherited limits and request consent before dropping a soft preference.
+On desktop the live cart sits beside chat. Expand tool calls to inspect selected
+filters and totals.
+
+### Earlier hosted checks
+
 [Release checks for dc16df3](reports/dec25-ordering-regression.json) cover all
 40 published requests. The local run and complete hosted rerun each verified
 34, with six requiring review, no observed constraint violations and no
@@ -66,8 +82,8 @@ Do not put tokens in URLs or share them in screenshots.
 - **Evidence:** [Dec 25 full hosted Gemini-enabled evaluation](reports/dec25-hosted-eval.json)
   independently verified 34/40 intents (85%), six manual reviews, zero
   observed constraint violations, automated failures or errors. The fresh
-  [full deterministic local rerun](reports/dec25-local-eval.json) also verified
-  34/40. The standard `npm test` command passes 44/44 Node test-runner entries
+  [full deterministic local rerun](reports/dec26-local-eval.json) also verified
+  34/40. The standard `npm test` command passes 52/52 Node test-runner entries
   including all 18 judge-style checks. These are our tests, not the organizer's
   private judging results.
 

@@ -67,3 +67,35 @@ dialog{color:var(--ink);background:var(--white);border:1px solid var(--edge);bor
 @media(max-width:650px){.restaurant-top{grid-template-columns:35px minmax(0,1fr);gap:.24rem}.restaurant-art{width:35px;height:39px;grid-row:span 2}.restaurant-badge{grid-column:2}.image-disclosure{font-size:.64rem}}
 .venue-disclosure{font-size:.69rem;margin-top:.3rem}
 .footer .partner-link{margin-left:.25rem}
+
+/* The same live cart is shared between the desktop chat and Orders. */
+#chat-cart:empty{display:none}
+.genie-screen .trace-list{display:grid;gap:.42rem}
+.genie-screen .trace-list li{display:flex;align-items:baseline;flex-wrap:wrap;gap:.2rem .7rem;background:transparent;border:none;border-radius:0;padding:.2rem 0;color:var(--ink);overflow-wrap:anywhere}
+.trace-list strong{text-transform:capitalize}
+.trace-result{color:#28533c;font-weight:650}
+@media(min-width:900px){
+  .genie-screen{max-width:1200px;grid-template-columns:minmax(0,1.85fr) minmax(300px,1fr);gap:1.25rem}
+  .genie-screen .chat,#chat-cart{min-width:0}
+  #chat-cart{position:sticky;top:5rem;max-height:calc(100dvh - 6rem);overflow:auto;scrollbar-width:thin}
+  .genie-screen .messages{max-height:clamp(18rem,calc(100dvh - 29rem),42rem);min-height:18rem}
+}
+@media(max-width:650px){
+  .genie-screen{margin:.55rem auto calc(5rem + env(safe-area-inset-bottom))}
+  .genie-screen .chat{display:flex;flex-direction:column;max-height:calc(100dvh - 9.5rem - env(safe-area-inset-bottom))}
+  .genie-screen .messages{min-height:7rem;flex:1 1 auto;max-height:none;padding:.72rem}
+  .genie-screen .composer-zone{padding:.5rem .6rem .65rem;flex:none}
+  .genie-screen .suggestions{display:flex;flex-wrap:nowrap;overflow-x:auto;align-items:center;gap:.38rem;margin:0 0 .38rem;padding:2px;scrollbar-width:thin}
+  .genie-screen .suggestions>*{flex:none;white-space:nowrap}
+  .genie-screen .suggestions button{font-size:.76rem;min-height:36px;padding:.3rem .63rem}
+  .genie-screen .privacy-note{font-size:.71rem;line-height:1.32;margin:.36rem 0 0}
+  .genie-screen .chat-head{padding:.64rem .78rem}
+  .genie-screen .profile-summary{padding:.32rem .72rem}
+}
+@media(max-width:650px) and (max-height:590px){
+  .genie-screen .chat{max-height:none}
+  .genie-screen .messages{max-height:38dvh}
+}
+@media(prefers-reduced-motion:reduce){
+  .genie-screen *{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+}

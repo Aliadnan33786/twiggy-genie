@@ -1,5 +1,12 @@
 # Twiggy Genie: simple walkthrough for judges
 
+## Try these in separate Bengaluru demo chats
+
+- Send “200 रुपये में कुछ तीखा चाहिए”. Expand the tool calls to check spice and the all-in cap. Inspect the live cart before confirming.
+- Ask for “cheapest, fastest and highest rated jain dish”. Compare fees, delivery time and rating. A dish can win more than once.
+- Ask “show me spicy food in 30 minutes”, then “Snacks for movie night for 3 under 600”. Check the inherited limits. If offered, reply “relax those preferences”. Account restrictions remain active.
+- With a ₹5,000 demo budget, ask “order 25 pani puri regular from urban junction 109 for the office party”. Verify quantity and variant. The first yes requires another confirmation. Cancel to avoid placing the simulated order.
+
 ## Problem in plain English
 
 Make a Swiggy/Zomato-style simulated commerce service that an AI can operate

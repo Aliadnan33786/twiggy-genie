@@ -9,7 +9,7 @@ const source = name => {
 const paths = {
   restaurants: 'data/restaurants.json',
   dishes: 'data/dishes.json',
-  intents: 'reports/dec25-local-eval.json',
+  intents: 'reports/dec26-local-eval.json',
   guardrails: 'reports/product-regression.json',
   checkout: 'reports/manual-api-regression.json',
 };

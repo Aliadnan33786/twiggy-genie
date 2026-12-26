@@ -132,6 +132,14 @@ try{
   // These provider guesses model the failure mode for hosted sample intents
   // #2 and #27; no raw Gemini extraction or real provider calls are used.
   mockExtraction={intent:'order',query:'light jain lunch',cuisine:'Healthy'};
+  const oldMock=mockExtraction;
+  mockExtraction={intent:'order',query:'millet khichdi'};
+  const unknown=await chat(await fresh(),'A bowl that feels like home please');
+  assert.equal(unknown.usage.provider,'gemini');
+  assert.equal(unknown.cart.items.length,0);
+  assert(unknown.trace.some(x=>x.name==='search_restaurants'));
+  assert(!unknown.trace.some(x=>x.name==='add_to_cart'));
+  mockExtraction=oldMock;
   const lunch=await chat(await fresh({diet:'jain',allergens:[]}), 'get me a light jain lunch');
   assert.equal(lunch.decision,'preview',lunch.reply);
   assert.equal(lunch.usage.provider,'gemini');

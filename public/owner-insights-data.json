@@ -652,7 +652,7 @@
       "verifiedSuccessRate": 0.85,
       "constraintViolations": 0,
       "meanToolCalls": 2.875,
-      "meanEndToEndMs": 69.925,
+      "meanEndToEndMs": 17.975,
       "rulesOnlySamples": 40,
       "measuredProviderUsd": 0
     },
@@ -677,8 +677,8 @@
       "sha256": "c83e1dea36bc499cc46e5b01205694a7c3315d16720ab6caea08b3ed15b15c23"
     },
     "intents": {
-      "path": "reports/dec25-local-eval.json",
-      "sha256": "23ded33d9f511e467b3031b04c7df45ed8f441379db415a96f6eb3b680eb6e9c"
+      "path": "reports/dec26-local-eval.json",
+      "sha256": "2503e88572ad82639d9d597d2e35173c2550e27ab939dad2e97f1f330ca4439c"
     },
     "guardrails": {
       "path": "reports/product-regression.json",
