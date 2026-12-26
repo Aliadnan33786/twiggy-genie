@@ -1,3 +1,4 @@
+import { moodThemes } from './moods.js';
 import { z } from 'zod';
 import { PAYMENT_METHODS } from './payment.js';
 
@@ -96,6 +97,7 @@ const priceKeys = 'min_price,minPrice,price_min,max_price,maxPrice,price_max,pri
 const spiceKeys = 'min_spice,minSpice,min_spice_level,spice_min,max_spice,maxSpice,max_spice_level,spice_max,spice_level,spiceLevel';
 const ratingKeys = 'min_rating,minRating,rating';
 const searchInput = {
+  menu_theme:z.enum(Object.keys(moodThemes)).optional(),
   ...restrictions,
   ...names(text,findTextKeys),
   ...names(inputId,'restaurant_id,restaurantId,replace_dish_id,replaceDishId'),

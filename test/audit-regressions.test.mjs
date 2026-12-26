@@ -459,3 +459,39 @@ test('light suggestions prefer real fast dishes, collapse variants and respect E
   assert(c.suggestions.some(d=>d.total>250 && d.eta_minutes>0),c.reply);
   assert.doesNotMatch(c.reply,/Compared with the cheapest/i);
 });
+
+test('sweet cravings stay read-only, match only actual dessert names and honor restrictions',async()=>{
+  for(const allergens of [[],['dairy'],['peanut','dairy','egg','tree_nut']]){
+    const t=await fresh({allergens,budget:1000});
+    const r=await chat(t,'Craving something sweet');
+    assert.equal(r.cart.items.length,0,r.reply);
+    assert(['alternative','clarify'].includes(r.decision),r.reply);
+    if(!allergens.length) assert.equal(r.suggestions?.length,3,r.reply);
+    for(const d of r.suggestions??[]){
+      assert.match(d.name,/rasmalai|custard|chikki|gulab jamun|brownie/i);
+      const seed=dishes.find(x=>x.name===d.name&&venues.get(x.restaurant_id).name===d.restaurant_name);
+      assert(!seed.allergens.some(x=>allergens.includes(x)));
+    }
+  }
+});
+test('comfort and date themes filter before limiting rows and respect veg and dairy exclusions',async()=>{
+  for(const prompt of ['Find me some comforting vegetarian food under ₹350 including fees.','Suggest food for a date night for two under ₹900 including fees.']){
+    const r=await chat(await fresh({allergens:['dairy'],budget:1000}),prompt);
+    assert(r.suggestions?.length>=2,r.reply);
+    for(const d of r.suggestions){
+      const seed=dishes.find(x=>x.name===d.name&&venues.get(x.restaurant_id).name===d.restaurant_name);
+      assert.equal(seed.veg_type,'veg');
+      assert(!seed.allergens.includes('dairy'));
+      assert(d.total<=(prompt.includes('900')?900:350));
+    }
+  }
+});
+test('dish-name search for dosa excludes restaurant-only hits, restaurant search still works',async()=>{
+  const token=await fresh({allergens:[]});
+  const a=await request('/api/restaurants?dish_name=dosa&sort=cheapest',{token});
+  assert(a.dishes.length>0);
+  assert(a.dishes.every(d=>/dosa/i.test(d.name)));
+  const b=await request('/api/restaurants?restaurant_name=dosa',{token});
+  assert(b.restaurants.length>0);
+  assert(b.restaurants.every(r=>/dosa/i.test(r.name)));
+});

@@ -1,3 +1,4 @@
+import { moodThemes } from './moods.js';
 import restaurantData from '../data/restaurants.json' with {type:'json'};
 import dishData from '../data/dishes.json' with {type:'json'};
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -143,7 +144,7 @@ function queryScore(query, dish, restaurant) {
   const name = clean(dish.name);
   const variant = terms.find(t=>['regular','special','large','combo','medium','small'].includes(t));
   if (variant && !dish.name.toLowerCase().endsWith('('+variant+')')) return -1;
-  const description = clean(restaurant.name + ' ' + restaurant.cuisine);
+  const description = restaurant ? clean(restaurant.name + ' ' + restaurant.cuisine) : '';
   let score = 0;
   for (const word of terms) {
     if (name.includes(word)) score += 4;
@@ -223,6 +224,7 @@ function options(args,state) {
     fail('INVALID_INPUT','Sort must be cheapest, fastest, or highest_rated.');
   }
   return {
+    menuTheme:args.menu_theme, dishOnly:args.dish_name!=null || args.dishName!=null,
     query:read(args,'query','q','dish_name','dishName'), cuisine:read(args,'cuisine'),
     restaurantName:read(args,'restaurant_name','restaurantName'),
     minPrice, maxPrice, minSpice:spiceLevel ?? minSpice, maxSpice:spiceLevel ?? maxSpice,
@@ -257,7 +259,8 @@ function menuMatches(restaurant, state, policy, filters) {
     if (d.price < (filters.minPrice ?? -Infinity) || d.price > (filters.maxPrice ?? Infinity) ||
         d.spice_level < (filters.minSpice ?? -Infinity) ||
         d.spice_level > (filters.maxSpice ?? Infinity)) continue;
-    const score = queryScore(filters.query, d, restaurant);
+    if (filters.menuTheme && !moodThemes[filters.menuTheme]?.names?.test(d.name)) continue;
+    const score = queryScore(filters.query, d, filters.dishOnly ? null : restaurant);
     if (score < 0) continue;
     const subtotalP = paise(d.price) * filters.quantity;
     const quote = quoteBasket(subtotalP, travel.distance_km);
@@ -313,9 +316,20 @@ function search(state, args) {
       best:matches[0]
     });
   }
+  const ranked=dishes.sort(compare);
+  // Give each dish family a slot before limiting a themed discovery.
+  // All offers have already passed the same basket and safety checks.
+  const seen=new Set();
+  const choices=filters.menuTheme && filters.sort==='cheapest' ? ranked.filter(({dish})=>{
+    const heat=filters.minSpice===3 && dish.spice_level>=4 ? 'hot:' : '';
+    const key=heat+dish.name.replace(/\s*\([^)]*\)\s*$/,'').trim().toLowerCase();
+    if(seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  }) : ranked;
   return {
     restaurants:selectedRestaurants.sort((a,b) => compare(a.best,b.best)).slice(0,filters.limit).map(x=>x.restaurant),
-    dishes:dishes.sort(compare).slice(0,filters.limit).map(x=>x.dish)
+    dishes:choices.slice(0,filters.limit).map(x=>x.dish)
   };
 }
 function menu(state, args) {

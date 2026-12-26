@@ -586,7 +586,7 @@ function findCatalogue(defaultList = false) {
     openAuth(); return;
   }
   const params=new URLSearchParams({limit:'25'});
-  if (text) params.set(profile ? (kind === 'restaurants' ? 'restaurant_name' : 'query') : 'query',text);
+  if (text) params.set(profile ? (kind === 'restaurants' ? 'restaurant_name' : 'dish_name') : 'query',text);
   if (!profile) params.set('city',$('guest-city').value || 'Bengaluru');
   const sort = defaultList ? '' : $('menu-sort').value;
   if (sort && profile) params.set('sort',sort);

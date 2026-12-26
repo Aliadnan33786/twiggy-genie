@@ -1,3 +1,4 @@
+import { moodThemes } from './moods.js';
 import venues from '../data/restaurants.json' with {type:'json'};
 import dishData from '../data/dishes.json' with {type:'json'};
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -262,18 +263,15 @@ function paymentIntent(s) {
   if (labels.length !== 1) return {info:true};
   return {method:labels[0]};
 }
-const moodThemes = {
-  movie:{label:'Movie snacks',names:/\b(?:samosa|pakor[ae]|chaat|vada|pav|momos?|roll|wrap|sandwich|noodles|dosa|idli|tikka)\b/i,description:'snack-style names in the menu'},
-  comfort:{label:'Comfort food',names:/\b(?:khichdi|dal|rice|soup|idli|sambar|upma|dosa|porridge)\b/i,description:'familiar menu choices such as khichdi, dal, rice or idli'},
-  date:{label:'Date night',names:/\b(?:paneer|tikka|biryani|thali|curry|salad|dosa|noodles|bowl)\b/i,description:'dinner-style names in the menu'},
-  party:{label:'Food for friends',names:/\b(?:biryani|dosa|idli|chaat|noodles|momos?|roll|wrap|tikka|pizza|sandwich|thali|pav|samosa)\b/i,description:'meal and snack names that are available in multiple portions'},
-};
 const groupSizePhrase = new RegExp(`\\b(${nword})\\s+(?:of us|people|guests|diners|adults|log(?:on)?)\\b|\\b(?:we are|there are|group of|hum log)\\s+(${nword})\\b|\\bfor\\s+(${nword})(?:\\s+friends\\b|(?=\\s*(?:$|[,.!?]|under\\b|within\\b|up to\\b|total\\b|including\\b|max\\b|no more than\\b|at most\\b)))`,'i');
 function moodContext(s,local,draft) {
-  // An actual order or explicitly named dish stays in the regular order flow.
+  const sweet = /\b(?:sweet(?:s)?|meetha|mithai|desserts?)\b/i.test(s) &&
+    !/\b(?:not|no|avoid|without|less)\s+(?:anything\s+)?sweet/i.test(s) &&
+    !local.restaurant && !local.restaurant_id && local.cuisine!=='Desserts';
+  // Explicitly named dishes stay in the regular order flow.
   if (local.query || local.dish_id || !['order','search','unknown','clarify'].includes(local.intent)
-      || /^(?:(?:please|can you|could you|i (?:want|need|would like) to|i'd like to)\s+)*(?:order|add|buy|get me|check ?out|place)\b/i.test(s)) return undefined;
-  const theme = /\b(?:movie|film night|binge(?:-watch)?|game night|watch party|match night)\b/i.test(s) ? 'movie'
+      || !sweet && /^(?:(?:please|can you|could you|i (?:want|need|would like) to|i'd like to)\s+)*(?:order|add|buy|get me|check ?out|place)\b/i.test(s)) return undefined;
+  const theme = sweet ? 'sweet' : /\b(?:movie|film night|binge(?:-watch)?|game night|watch party|match night)\b/i.test(s) ? 'movie'
     : /\b(?:comfort(?:ing)?|tired|exhausted|co[sz]y|long day|thak gay[ai])\b/i.test(s) ? 'comfort'
     : /\b(?:date night|dinner date|romantic dinner)\b/i.test(s) ? 'date'
     : /\b(?:party|friends over|with friends|get[ -]together|potluck|group meal|group hangout)\b/i.test(s) ? 'party' : undefined;
@@ -645,7 +643,7 @@ export async function chat({ token, profile = {}, message, baseUrl, mcpTransport
   };
   let standalone = false;
   const optionFilters = (plan, opts = {}, replaceItem) => compact({
-    query: plan.query, cuisine: plan.cuisine, restaurant_id: plan.restaurant_id, restaurant_name: plan.restaurant,
+    query: plan.query, cuisine: plan.cuisine, menu_theme: plan.menu_theme, restaurant_id: plan.restaurant_id, restaurant_name: plan.restaurant,
     budget: plan.max_price, max_eta: plan.max_eta, min_spice: plan.spice_min, max_spice: plan.spice_max,
     diet: plan.diet, exclude_allergens: plan.allergens, quantity: plan.quantity, sort: plan.sort, limit: plan.dish_id || plan.sort ? 75 : undefined,
     append_to_cart: !standalone && cart.items?.length && !replaceItem ? true : undefined,
@@ -750,25 +748,18 @@ export async function chat({ token, profile = {}, message, baseUrl, mcpTransport
       return ask(`Is ${rupees(slant.budget)} the total for everyone or the budget per person?`);
     }
     delete state.moodDraft;
-    const lookup = {...filters,sort:'cheapest',restaurant_id:filters.restaurant_id ?? cart.restaurant_id ?? undefined,
+    const lookup = {...filters,menu_theme:slant.key,sort:'cheapest',restaurant_id:filters.restaurant_id ?? cart.restaurant_id ?? undefined,
       quantity:slant.group ? slant.size : (filters.quantity ?? 1)};
     if (lookup.max_price != null && lookup.max_price < 1) {
       return ask(`No menu options fit your ${rupees(lookup.max_price)} total cap, including fees.`);
     }
     const moodMatches = async scope => {
-      const matches = (await findOptions(scope,optionFilters(scope,{limit:75})))
-        .filter(d=>theme.names.test(d.name));
+      const matches = await findOptions(scope,optionFilters(scope,{limit:75}));
       const hot = matches.filter(d=>Number(d.spice_level)>=4);
       return scope.prefer_hot && hot.length ? hot : matches;
     };
     const matches = await moodMatches(lookup);
-    const shown = new Set();
-    const picks = matches.filter(d=>{
-      const visible = d.name.replace(/\s*\([^)]*\)\s*$/,'').toLowerCase();
-      if (shown.has(visible)) return false;
-      shown.add(visible);
-      return true;
-    }).slice(0,3).map(d=>({
+    const picks = matches.slice(0,3).map(d=>({
       ...d,mood_label:theme.label,
       explanation:slant.group ? `Quoted for ${lookup.quantity} portions from one restaurant, with fees applied once.` :
         `Picked by menu name for ${theme.label.toLowerCase()}, not by nutrition or health claims.`,
@@ -802,7 +793,8 @@ export async function chat({ token, profile = {}, message, baseUrl, mcpTransport
     const amount = lookup.max_price == null ? '' : ` up to ${rupees(lookup.max_price)} total`;
     const basis = slant.group && slant.basis==='each' ? `Your per-person budget was applied to ${lookup.quantity} portions, within your account cap. ` : '';
     const carried = axes.length ? 'Still using your earlier '+axes.map(a=>a.label).join(' and ')+'. ' : '';
-    const heading = `Mood Match · ${theme.label}. ${carried}${basis}I looked for ${theme.description}${slant.group ? ` for ${lookup.quantity} portions` : ''}${amount}, including fees:`;
+    const variety = picks.length<3 ? "I found "+picks.length+" distinct matching "+(picks.length===1?"dish. ":"dishes. ") : "";
+    const heading = `Mood Match · ${theme.label}. ${carried}${basis}${variety}I looked for ${theme.description}${slant.group ? ` for ${lookup.quantity} portions` : ''}${amount}, including fees:`;
     return showPicks(picks,lookup,heading);
   };
   const tradeoffs = async (plan, { exclude, replaceItem } = {}) => {
@@ -1042,6 +1034,10 @@ export async function chat({ token, profile = {}, message, baseUrl, mcpTransport
       }
     }
     const filters = scopedPlan(plan, local, profile, state);
+    if (local.cuisine==='Desserts' && !local.query && !local.dish_id && ['order','search'].includes(plan.intent)) {
+      filters.menu_theme='sweet';
+      delete filters.query;
+    }
     const profileBudget = number(profile.budget ?? profile.default_budget, 1);
     if (local.max_price != null && profileBudget != null && local.max_price > profileBudget) {
       limitNotice += `Your account budget is ${rupees(profileBudget)} maximum, so I’ll keep that cap. `;
@@ -1260,7 +1256,7 @@ export async function chat({ token, profile = {}, message, baseUrl, mcpTransport
     }
     const restaurantId = filters.restaurant_id ?? (standalone ? undefined : cart.restaurant_id ?? items[0]?.restaurant_id);
     filters.restaurant_id = restaurantId;
-    if (!filters.query && !filters.cuisine && !filters.dish_id && !filters.restaurant_id && !filters.restaurant && !filters.sort && !filters.max_eta && !local.max_price && !filters.spice_min && !filters.spice_max && !local.diet && !(local.allergens?.length)) return ask();
+    if (!filters.menu_theme && !filters.query && !filters.cuisine && !filters.dish_id && !filters.restaurant_id && !filters.restaurant && !filters.sort && !filters.max_eta && !local.max_price && !filters.spice_min && !filters.spice_max && !local.diet && !(local.allergens?.length)) return ask();
     const search = optionFilters(filters);
     // Generic spicy requests prefer hot (4–5) dishes when available and
     // can accept a transparently labeled medium-spicy (3) match. Explicitly
@@ -1268,6 +1264,12 @@ export async function chat({ token, profile = {}, message, baseUrl, mcpTransport
     let options = filters.prefer_hot && !filters.sort
       ? await findOptions(filters, { ...search,min_spice:4 }) : [];
     if (!options.length) options = await findOptions(filters, search);
+    // Prefer the catalogue dessert cuisine, then look for verified sweet
+    // dishes on other menus under the same quote and dietary restrictions.
+    if (!options.length && filters.menu_theme==='sweet' && filters.cuisine==='Desserts') {
+      delete filters.cuisine;
+      options = await findOptions(filters,optionFilters(filters));
+    }
     if (!options.length) {
       if (standalone) return out('refuse','No standalone meal matches those limits. Your cart is unchanged.');
       if (/\b(?:chinese)\b/.test(s) && filters.allergens.includes('soy')) return out('refuse', 'I couldn’t verify a Chinese dish that meets your soy restriction. Want me to look for another cuisine?');

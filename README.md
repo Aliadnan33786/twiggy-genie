@@ -14,7 +14,7 @@ and 40 published sample requests. No payments or real deliveries.
 | M3 MCP | Authenticated Streamable HTTP at /mcp, eight required tools plus three extensions | Per-user bearer. No native OAuth. |
 | M4 Genie | Multi-turn ordering, English, Hinglish and common Hindi requests | Language coverage varies. Unknown requests may need clarification. |
 | M5 Guardrails | Server checks ownership, availability, declared allergens, diet and totals. Approval expires on timeout or cart edit. Orders above INR 2,000 need two approvals. | Seed data cannot establish cross-contamination safety. |
-| M6 Evaluation | 40 published cases run, 34 verified, six awaiting review | Zero observed violations in this run. Hidden tests unknown. |
+| M6 Evaluation | 40 published cases run. See [release checks](#current-ordering-behavior) | Zero observed violations in this run. Hidden tests unknown. |
 | G1 Streaming | SSE tool events, filtered arguments and final answer | No token-by-token model stream. |
 | G2 Memory | Recent orders and repeat with a fresh quote and confirmation | Scoped to the current account. |
 | G3 Tracking | Order status over SSE with polling fallback | Simulated stages, no courier GPS. |
@@ -27,6 +27,24 @@ and 40 published sample requests. No payments or real deliveries.
 - **Evaluation, December 26.** The [hosted run](reports/dec26-hosted-summary.json) averaged 2.875 tool calls across 40 intents. Known model usage cost an estimated USD 0.0022708 total, about USD 0.000099 per measured case (23 of 40). Missing usage and possible fallback charges are excluded. This is a pricing estimate, not a bill. Cases 5, 6, 15, 20, 29 and 34 still require human review and are excluded from verified successes.
 
 ## Current ordering behavior
+
+Mood Match now filters eligible menu items before limiting results. Sweet cravings
+show dessert choices without adding anything. The Explorer dish field matches
+food names and the restaurant field matches venues. The Windows suite passed
+58/58 entries. A new deterministic run verified 34/40 with six reviews and no
+observed constraint violations, failures or errors.
+
+### Before the theme search update
+
+[Production acceptance](reports/round5-acceptance.md) and [three hosted runs](reports/round5-evaluations.json) cover runtime 03c06f8.
+The isolated run verified 34/40 with 6 reviews, 0 errors, 0 failures and
+0 observed constraint violations. Two earlier runs had five and one fetch errors respectively.
+Gemini contributed to 13 cases, 20 used fallback and 7 used rules alone.
+Mean chat latency was 412 ms, end-to-end 588 ms and tool calls averaged 2.875
+across 40 measured cases. Known usage was estimated at USD 0.0017906 across 20 cases.
+Missing usage and potential fallback charges are excluded. These results are separate from earlier checkpoints.
+
+### Earlier session checks
 
 [Session fix and hosted rerun on 8aa7dfe](reports/dec26-session-release.json)
 verified 34/40 with six reviews and zero observed violations, failures or errors.
@@ -124,7 +142,7 @@ Do not put tokens in URLs or share them in screenshots.
   independently verified 34/40 intents (85%), six manual reviews, zero
   observed constraint violations, automated failures or errors. The fresh
   [full deterministic local rerun](reports/dec26-local-eval.json) also verified
-  34/40. The standard `npm test` command passes 55/55 Node test-runner entries
+  34/40. The standard `npm test` command passes 58/58 Node test-runner entries
   including all 18 judge-style checks. These are our tests, not the organizer's
   private judging results.
 
